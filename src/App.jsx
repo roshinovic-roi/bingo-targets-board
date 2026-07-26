@@ -27,8 +27,8 @@ const getBranch=()=>{const m=(typeof location!=='undefined'?location.pathname:''
 const hd=s=>{try{const[y,m,d]=s.split('-');const dt=new Date(+y,+m-1,+d);const dn=['\u05e8\u05d0\u05e9\u05d5\u05df','\u05e9\u05e0\u05d9','\u05e9\u05dc\u05d9\u05e9\u05d9','\u05e8\u05d1\u05d9\u05e2\u05d9','\u05d7\u05de\u05d9\u05e9\u05d9','\u05e9\u05d9\u05e9\u05d9','\u05e9\u05d1\u05ea'];return`\u05d9\u05d5\u05dd ${dn[dt.getDay()]}, ${+d}.${+m}.${y}`}catch{return s}}
 const wd=s=>{try{return hd(s).split(',')[0]}catch{return s}}
 const SCHED_START=9*60
-const schedDur=m=>m==='90'?90:60
-const schedBase=m=>m==='90'?4:6
+const schedDur=m=>m==='90'?75:60
+const schedBase=m=>m==='90'?5:6
 const fmtMin=m=>`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`
 const schedSlots=(mode,extra)=>{const d=schedDur(mode);const n=schedBase(mode)+(extra||0);return Array.from({length:n},(_,i)=>{const s=SCHED_START+i*d;return{i,label:`${fmtMin(s)}-${fmtMin(s+d)}`}})}
 const schBucket=(sc,mode)=>({assign:(sc&&sc.assign&&sc.assign[mode])||{},times:(sc&&sc.times&&sc.times[mode])||{},extra:(sc&&sc.extra&&sc.extra[mode])||0})
@@ -641,7 +641,7 @@ function Sched({C,board,locked,onMode,onAssign,onAddSlot,onRemoveSlot,onTimeChan
     <div style={{background:C.board,borderRadius:20,padding:14,boxShadow:'0 12px 36px rgba(0,0,0,.4)'}}>
       <div style={{display:'flex',gap:8,marginBottom:14}}>
         <button disabled={locked} onClick={()=>onMode('60')} style={pill(mode==='60')}>{'שעה'}</button>
-        <button disabled={locked} onClick={()=>onMode('90')} style={pill(mode==='90')}>{'שעה וחצי'}</button>
+        <button disabled={locked} onClick={()=>onMode('90')} style={pill(mode==='90')}>{'שעה ורבע'}</button>
         {!locked&&<button onClick={onReset} title="איפוס שעות לברירת מחדל" aria-label="איפוס שעות" style={{flexShrink:0,width:46,background:C.panel,color:C.goldSoft,border:`1px solid ${C.line}`,borderRadius:12,fontSize:19,fontWeight:700,cursor:'pointer',fontFamily:f}}>{'↺'}</button>}
       </div>
       <div style={{display:'flex',flexDirection:'column',gap:8}}>
