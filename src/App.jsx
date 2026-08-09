@@ -27,10 +27,11 @@ const getBranch=()=>{const m=(typeof location!=='undefined'?location.pathname:''
 const hd=s=>{try{const[y,m,d]=s.split('-');const dt=new Date(+y,+m-1,+d);const dn=['\u05e8\u05d0\u05e9\u05d5\u05df','\u05e9\u05e0\u05d9','\u05e9\u05dc\u05d9\u05e9\u05d9','\u05e8\u05d1\u05d9\u05e2\u05d9','\u05d7\u05de\u05d9\u05e9\u05d9','\u05e9\u05d9\u05e9\u05d9','\u05e9\u05d1\u05ea'];return`\u05d9\u05d5\u05dd ${dn[dt.getDay()]}, ${+d}.${+m}.${y}`}catch{return s}}
 const wd=s=>{try{return hd(s).split(',')[0]}catch{return s}}
 const SCHED_START=9*60
-const schedDur=m=>m==='90'?75:60
-const schedBase=m=>m==='90'?5:6
+const schedStart=m=>m==='half'?9*60+30:9*60
+const schedDur=m=>m==='90'?75:m==='half'?90:60
+const schedBase=m=>m==='90'?5:m==='half'?4:6
 const fmtMin=m=>`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`
-const schedSlots=(mode,extra)=>{const d=schedDur(mode);const n=schedBase(mode)+(extra||0);return Array.from({length:n},(_,i)=>{const s=SCHED_START+i*d;return{i,label:`${fmtMin(s)}-${fmtMin(s+d)}`}})}
+const schedSlots=(mode,extra)=>{const d=schedDur(mode);const st=schedStart(mode);const n=schedBase(mode)+(extra||0);return Array.from({length:n},(_,i)=>{const s=st+i*d;return{i,label:`${fmtMin(s)}-${fmtMin(s+d)}`}})}
 const schBucket=(sc,mode)=>({assign:(sc&&sc.assign&&sc.assign[mode])||{},times:(sc&&sc.times&&sc.times[mode])||{},extra:(sc&&sc.extra&&sc.extra[mode])||0})
 const _pad2=n=>String(n).padStart(2,'0')
 const weekDates=d=>{const[y,m,dd]=d.split('-').map(Number);const dt=new Date(Date.UTC(y,m-1,dd));const dow=dt.getUTCDay();const sun=new Date(dt);sun.setUTCDate(dt.getUTCDate()-dow);const out=[];for(let i=0;i<5;i++){const x=new Date(sun);x.setUTCDate(sun.getUTCDate()+i);out.push(`${x.getUTCFullYear()}-${_pad2(x.getUTCMonth()+1)}-${_pad2(x.getUTCDate())}`)}return out}
@@ -636,12 +637,13 @@ function Sched({C,board,locked,onMode,onAssign,onAddSlot,onRemoveSlot,onTimeChan
   const rows=board.rows||[]
   const assign=bk.assign
   const times=bk.times
-  const pill=on=>({flex:1,background:on?C.gold:C.panel,color:on?C.panel2:C.goldSoft,border:`1px solid ${on?C.gold:C.line}`,borderRadius:12,padding:'11px',fontWeight:800,fontSize:14,cursor:locked?'default':'pointer',fontFamily:f,opacity:locked?.6:1})
+  const pill=on=>({flex:'1 1 auto',minWidth:78,background:on?C.gold:C.panel,color:on?C.panel2:C.goldSoft,border:`1px solid ${on?C.gold:C.line}`,borderRadius:12,padding:'11px 6px',fontWeight:800,fontSize:13.5,cursor:locked?'default':'pointer',fontFamily:f,opacity:locked?.6:1})
   return(
     <div style={{background:C.board,borderRadius:20,padding:14,boxShadow:'0 12px 36px rgba(0,0,0,.4)'}}>
-      <div style={{display:'flex',gap:8,marginBottom:14}}>
+      <div style={{display:'flex',gap:8,marginBottom:14,flexWrap:'wrap'}}>
         <button disabled={locked} onClick={()=>onMode('60')} style={pill(mode==='60')}>{'שעה'}</button>
         <button disabled={locked} onClick={()=>onMode('90')} style={pill(mode==='90')}>{'שעה ורבע'}</button>
+        <button disabled={locked} onClick={()=>onMode('half')} style={pill(mode==='half')}>{'שעה וחצי'}</button>
         {!locked&&<button onClick={onReset} title="איפוס שעות לברירת מחדל" aria-label="איפוס שעות" style={{flexShrink:0,width:46,background:C.panel,color:C.goldSoft,border:`1px solid ${C.line}`,borderRadius:12,fontSize:19,fontWeight:700,cursor:'pointer',fontFamily:f}}>{'↺'}</button>}
       </div>
       <div style={{display:'flex',flexDirection:'column',gap:8}}>
@@ -659,7 +661,7 @@ function Sched({C,board,locked,onMode,onAssign,onAddSlot,onRemoveSlot,onTimeChan
           </div>)
         })}
       </div>
-      {mode==='90'&&!locked&&<button onClick={onAddSlot} style={{width:'100%',marginTop:10,display:'flex',alignItems:'center',justifyContent:'center',gap:6,background:'transparent',color:'#8A6B22',border:`1.5px dashed ${C.gold}`,borderRadius:12,padding:'12px',fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:f}}>{'＋ הוסף סלוט'}</button>}
+      {mode!=='60'&&!locked&&<button onClick={onAddSlot} style={{width:'100%',marginTop:10,display:'flex',alignItems:'center',justifyContent:'center',gap:6,background:'transparent',color:'#8A6B22',border:`1.5px dashed ${C.gold}`,borderRadius:12,padding:'12px',fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:f}}>{'＋ הוסף סלוט'}</button>}
       <div style={{color:C.ink,opacity:.6,fontSize:12,marginTop:14,textAlign:'center',fontFamily:f}}>{locked?'🔒 יום עבר · לצפייה בלבד.':'שבצו בנקאי לכל סלוט · ניתן לערוך את השעות ידנית (↺ לאיפוס) · נשמר אוטומטית.'}</div>
     </div>
   )
