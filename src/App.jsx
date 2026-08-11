@@ -224,7 +224,7 @@ export default function App(){
 
   async function tc(ri,ti){if(date<ts()&&!admin)return;skr.current=true;const lt=(await sget(kf(branch,date)))||board;const ck=`${ri}::${ti}`;const cells={...(lt.cells||{})};if(cells[ck])delete cells[ck];else cells[ck]=true;const nx={...lt,cells};setBoard(nx);const ok=await sset(kf(branch,date),nx);setSaveErr(!ok);setTimeout(()=>{skr.current=false},1000)}
   async function cm(fn){skr.current=true;const lt=(await sget(kf(branch,date)))||board;const nx=fn(JSON.parse(JSON.stringify(lt)));setBoard(nx);const ok=await sset(kf(branch,date),nx);setSaveErr(!ok);setTimeout(()=>{skr.current=false},1000)}
-  function repChange(rid,field,val){if(date<ts()&&!admin)return;const v=(val||'').replace(/[^0-9]/g,'').slice(0,9);setBoard(b=>{const reports={...(b.reports||{})};reports[rid]={...(reports[rid]||{}),[field]:v};return {...b,reports}})}
+  function repChange(rid,field,val){const adminOnly=field==='biz'||field==='mng';if((adminOnly&&!admin)||(date<ts()&&!admin))return;const v=(val||'').replace(/[^0-9]/g,'').slice(0,9);setBoard(b=>{const reports={...(b.reports||{})};reports[rid]={...(reports[rid]||{}),[field]:v};return {...b,reports}})}
   function repSave(){if(date<ts()&&!admin)return;setBoard(b=>{if(b){skr.current=true;sset(kf(branch,date),b).then(ok=>{setSaveErr(!ok);setTimeout(()=>{skr.current=false},800)})}return b})}
   const[qy,setQy]=useState(()=>qOf(ts()).y);const[qq,setQq]=useState(()=>qOf(ts()).q)
   const[qData,setQData]=useState(null);const[qLoading,setQLoading]=useState(false);const[qTick,setQTick]=useState(0)
@@ -359,7 +359,7 @@ export default function App(){
 
         {loading?<div style={{textAlign:'center',padding:60,color:C.sub}}>{'טוען…'}</div>:!board?
           <div style={{background:C.board,borderRadius:18,color:C.ink,padding:48,textAlign:'center'}}><div style={{fontSize:44,marginBottom:10}}>{'🗓️'}</div><div style={{fontWeight:700,fontSize:17}}>{'אין לוח לתאריך זה'}</div><div style={{color:C.sub,fontSize:14,marginTop:6}}>{'תאריך עבר שלא הוגדר בו לוח.'}</div></div>:
-          <div ref={boardRef}>{tab==='board'?<Bo board={board} admin={admin} locked={locked} pool={pool} celebrate={celebrate} onToggle={tc} onRenameTarget={rnt} onRemoveTarget={rt} onRemoveRow={rr} onSetRowName={srn} onAddTarget={at} onAddRow={ar}/>:tab==='report'?<Rep C={C} board={board} locked={locked} onChange={repChange} onSave={repSave} onWeekly={openWeekly}/>:tab==='sched'?<Sched C={C} board={board} locked={locked} onMode={schMode} onAssign={schAssign} onAddSlot={schAdd} onRemoveSlot={schRemove} onTimeChange={schTimeChange} onTimeSave={schTimeSave} onReset={schReset}/>:<Quota C={C} board={board} pool={pool} admin={admin} data={qData} loading={qLoading} y={qy} q={qq} tick={qTick} onShift={dv=>{const n=qShift(qy,qq,dv);setQy(n.y);setQq(n.q)}} onChange={qChange} onSave={qSave} onAddName={qAddName} onRemoveName={qRemoveName}/>}</div>
+          <div ref={boardRef}>{tab==='board'?<Bo board={board} admin={admin} locked={locked} pool={pool} celebrate={celebrate} onToggle={tc} onRenameTarget={rnt} onRemoveTarget={rt} onRemoveRow={rr} onSetRowName={srn} onAddTarget={at} onAddRow={ar}/>:tab==='report'?<Rep C={C} board={board} locked={locked} admin={admin} onChange={repChange} onSave={repSave} onWeekly={openWeekly}/>:tab==='sched'?<Sched C={C} board={board} locked={locked} onMode={schMode} onAssign={schAssign} onAddSlot={schAdd} onRemoveSlot={schRemove} onTimeChange={schTimeChange} onTimeSave={schTimeSave} onReset={schReset}/>:<Quota C={C} board={board} pool={pool} admin={admin} data={qData} loading={qLoading} y={qy} q={qq} tick={qTick} onShift={dv=>{const n=qShift(qy,qq,dv);setQy(n.y);setQq(n.q)}} onChange={qChange} onSave={qSave} onAddName={qAddName} onRemoveName={qRemoveName}/>}</div>
         }
 
         {tab==='board'&&<div style={{display:'flex',justifyContent:'center',gap:20,marginTop:18,color:C.sub,fontSize:12}}>
@@ -570,25 +570,31 @@ function Bo({board,admin,locked,pool,celebrate,onToggle,onRenameTarget,onRemoveT
 const RF=({children})=><>{children}</>
 
 /* ══ PERFORMANCE REPORT ══ */
-function Rep({C,board,locked,capture,onChange,onSave,onWeekly}){
+function Rep({C,board,locked,capture,admin,onChange,onSave,onWeekly}){
   const f=`'Heebo','Segoe UI',system-ui,Arial,sans-serif`
   const rows=board.rows,rep=board.reports||{}
-  const inp={width:'100%',boxSizing:'border-box',background:locked?'#EFEDE4':'#fff',border:`1px solid ${C.line}`,borderRadius:10,textAlign:'center',fontFamily:f,fontSize:17,fontWeight:800,color:C.ink,padding:'13px 4px',outline:'none'}
-  const th={fontFamily:f,fontWeight:800,fontSize:13,color:C.ink,textAlign:'center',padding:'0 0 2px'}
+  const base={width:'100%',boxSizing:'border-box',border:`1px solid ${C.line}`,borderRadius:9,textAlign:'center',fontFamily:f,fontSize:16,fontWeight:800,color:C.ink,padding:'12px 2px',outline:'none'}
+  const inpS=dis=>({...base,background:dis?'#EFEDE4':'#fff'})
+  const th={fontFamily:f,fontWeight:800,fontSize:11.5,color:C.ink,textAlign:'center',padding:'0 0 4px',lineHeight:1.15}
+  const cw='58px'
   return(
     <div style={{background:C.board,borderRadius:20,padding:12,boxShadow:'0 12px 36px rgba(0,0,0,.4)'}}>
       {!capture&&onWeekly&&<button onClick={onWeekly} style={{width:'100%',marginBottom:12,display:'flex',alignItems:'center',justifyContent:'center',gap:8,background:'#12243a',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:12,padding:'12px',fontWeight:800,fontSize:14,cursor:'pointer',fontFamily:f}}>{'📈 דיווח שבועי מצטבר'}</button>}
-      <div style={{display:'grid',gridTemplateColumns:'minmax(80px,1fr) 92px 92px',gap:7,alignItems:'center'}}>
-        <div style={{...th,textAlign:'right',paddingRight:6}}>{'בנקאי'}</div>
-        <div style={th}>{'אשראי (א׳)'}</div>
+      <div style={{display:'grid',gridTemplateColumns:`minmax(52px,1fr) ${cw} ${cw} ${cw} ${cw}`,gap:5,alignItems:'center'}}>
+        <div style={{...th,textAlign:'right',paddingRight:4}}>{'בנקאי'}</div>
+        <div style={th}>{'אשראי'}</div>
         <div style={th}>{'גיוס'}</div>
+        <div style={th}>{'יוזמות 🔒'}</div>
+        <div style={th}>{'ניהול קשר 🔒'}</div>
         {rows.map(r=>{const v=rep[r.id]||{};return(<RF key={r.id}>
-          <div style={{background:'#FBFAF3',border:`1px solid ${C.line}`,borderRadius:10,padding:'13px 10px',textAlign:'right',fontFamily:f,fontWeight:800,fontSize:15,color:C.ink,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{r.name}</div>
-          <input type="tel" inputMode="numeric" disabled={locked||capture} value={v.credit||''} onChange={e=>onChange(r.id,'credit',e.target.value)} onBlur={onSave} placeholder="0" style={inp}/>
-          <input type="tel" inputMode="numeric" disabled={locked||capture} value={v.recruit||''} onChange={e=>onChange(r.id,'recruit',e.target.value)} onBlur={onSave} placeholder="0" style={inp}/>
+          <div style={{background:'#FBFAF3',border:`1px solid ${C.line}`,borderRadius:9,padding:'12px 6px',textAlign:'right',fontFamily:f,fontWeight:800,fontSize:13.5,color:C.ink,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{r.name}</div>
+          <input type="tel" inputMode="numeric" disabled={locked||capture} value={v.credit||''} onChange={e=>onChange(r.id,'credit',e.target.value)} onBlur={onSave} placeholder="0" style={inpS(locked)}/>
+          <input type="tel" inputMode="numeric" disabled={locked||capture} value={v.recruit||''} onChange={e=>onChange(r.id,'recruit',e.target.value)} onBlur={onSave} placeholder="0" style={inpS(locked)}/>
+          <input type="tel" inputMode="numeric" disabled={!admin||capture} value={v.biz||''} onChange={e=>onChange(r.id,'biz',e.target.value)} onBlur={onSave} placeholder="0" style={inpS(!admin)}/>
+          <input type="tel" inputMode="numeric" disabled={!admin||capture} value={v.mng||''} onChange={e=>onChange(r.id,'mng',e.target.value)} onBlur={onSave} placeholder="0" style={inpS(!admin)}/>
         </RF>)})}
       </div>
-      {!capture&&<div style={{color:C.ink,opacity:.6,fontSize:12,marginTop:12,textAlign:'center',fontFamily:f}}>{locked?'🔒 יום עבר · לצפייה בלבד.':'הזינו ביצועים · אשראי באלפי ₪ (א׳). נשמר אוטומטית.'}</div>}
+      {!capture&&<div style={{color:C.ink,opacity:.6,fontSize:12,marginTop:12,textAlign:'center',fontFamily:f}}>{locked?'🔒 יום עבר · לצפייה בלבד.':'אשראי/גיוס — לצוות · יוזמות/ניהול קשר (🔒) — אדמין בלבד · נשמר אוטומטית.'}</div>}
     </div>
   )
 }
@@ -596,8 +602,8 @@ function Rep({C,board,locked,capture,onChange,onSave,onWeekly}){
 /* ══ COMBINED CAPTURE TABLE (one continuous row per banker: name · targets · credit · recruit) ══ */
 function Cap({C,board}){
   const f=`'Heebo','Segoe UI',system-ui,Arial,sans-serif`
-  const NW=110,CW=58,RW=80
-  const cols=`${NW}px repeat(${board.targets.length},${CW}px) ${RW}px ${RW}px`
+  const NW=94,CW=58,RW=68
+  const cols=`${NW}px repeat(${board.targets.length},${CW}px) ${RW}px ${RW}px ${RW}px ${RW}px`
   const rep=board.reports||{}
   const th=full=>({color:C.ink,fontSize:12,fontWeight:800,textAlign:'center',display:'flex',alignItems:'flex-end',justifyContent:'center',minHeight:46,lineHeight:1.2,paddingBottom:4,borderBottom:`2.5px solid ${full?C.done:C.boardLine}`})
   const repTh={color:'#8A6B22',fontSize:12,fontWeight:800,textAlign:'center',display:'flex',alignItems:'flex-end',justifyContent:'center',minHeight:46,lineHeight:1.2,paddingBottom:4,borderBottom:`2.5px solid ${C.gold}`}
@@ -609,17 +615,21 @@ function Cap({C,board}){
         {board.targets.map(t=>{const cf=board.rows.length>0&&board.rows.every(r=>board.cells[`${r.id}::${t.id}`]);return<div key={t.id} style={th(cf)}>{t.label}</div>})}
         <div style={repTh}>{'אשראי (א׳)'}</div>
         <div style={repTh}>{'גיוס'}</div>
+        <div style={repTh}>{'יוזמות'}</div>
+        <div style={repTh}>{'ניהול קשר'}</div>
         {board.rows.map(r=>{
           const rf=board.targets.length>0&&board.targets.every(t=>board.cells[`${r.id}::${t.id}`])
-          const rr=rep[r.id]||{},c=parseInt(rr.credit,10)||0,g=parseInt(rr.recruit,10)||0
+          const rr=rep[r.id]||{},c=parseInt(rr.credit,10)||0,g=parseInt(rr.recruit,10)||0,bz=parseInt(rr.biz,10)||0,mn=parseInt(rr.mng,10)||0
           return(<RF key={r.id}>
             <div style={{display:'flex',alignItems:'center',gap:4,background:rf?'#FBF3D9':C.white,border:`1.5px solid ${rf?C.gold:C.boardLine}`,borderRadius:12,padding:'0 8px',height:54}}>
-              <span style={{flex:1,color:C.ink,fontSize:14,fontWeight:800,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.name}</span>
+              <span style={{flex:1,color:C.ink,fontSize:13,fontWeight:800,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.name}</span>
               {rf&&<span style={{fontSize:13}}>{'🎉'}</span>}
             </div>
             {board.targets.map(t=>{const done=!!board.cells[`${r.id}::${t.id}`];return<div key={t.id} style={{height:54,borderRadius:12,background:done?C.doneBg:C.pendBg,border:`2px solid ${done?C.doneBd:C.pendBd}`,fontSize:22,display:'flex',alignItems:'center',justifyContent:'center'}}>{done?'✅':'❌'}</div>})}
             <div style={repCell}>{c>0?c:'—'}</div>
             <div style={repCell}>{g>0?g:'—'}</div>
+            <div style={repCell}>{bz>0?bz:'—'}</div>
+            <div style={repCell}>{mn>0?mn:'—'}</div>
           </RF>)
         })}
       </div>
