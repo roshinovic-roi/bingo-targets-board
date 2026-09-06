@@ -22,6 +22,7 @@ const qSorted=(names,data)=>{const T=data?.targets||{},A=data?.actuals||{};retur
 const pk=b=>`b:${b}:pool`
 const mk=b=>`b:${b}:meta`
 const bp=b=>`b:${b}:board:`
+const BASECOLS=[['credit','אשראי'],['recruit','גיוס'],['biz','יוזמות'],['mng','ניהול קשר']]
 const ri=(C,ff)=>({width:'100%',boxSizing:'border-box',background:C.panel2,color:C.white,border:`1px solid ${C.line}`,borderRadius:12,padding:'12px 14px',fontFamily:ff,fontSize:15,outline:'none',marginTop:10,direction:'rtl'})
 const getBranch=()=>{const m=(typeof location!=='undefined'?location.pathname:'').match(/\/s\/([^/?#]+)/);return m?decodeURIComponent(m[1]):null}
 const hd=s=>{try{const[y,m,d]=s.split('-');const dt=new Date(+y,+m-1,+d);const dn=['\u05e8\u05d0\u05e9\u05d5\u05df','\u05e9\u05e0\u05d9','\u05e9\u05dc\u05d9\u05e9\u05d9','\u05e8\u05d1\u05d9\u05e2\u05d9','\u05d7\u05de\u05d9\u05e9\u05d9','\u05e9\u05d9\u05e9\u05d9','\u05e9\u05d1\u05ea'];return`\u05d9\u05d5\u05dd ${dn[dt.getDay()]}, ${+d}.${+m}.${y}`}catch{return s}}
@@ -224,8 +225,13 @@ export default function App(){
 
   async function tc(ri,ti){if(date<ts()&&!admin)return;skr.current=true;const lt=(await sget(kf(branch,date)))||board;const ck=`${ri}::${ti}`;const cells={...(lt.cells||{})};if(cells[ck])delete cells[ck];else cells[ck]=true;const nx={...lt,cells};setBoard(nx);const ok=await sset(kf(branch,date),nx);setSaveErr(!ok);setTimeout(()=>{skr.current=false},1000)}
   async function cm(fn){skr.current=true;const lt=(await sget(kf(branch,date)))||board;const nx=fn(JSON.parse(JSON.stringify(lt)));setBoard(nx);const ok=await sset(kf(branch,date),nx);setSaveErr(!ok);setTimeout(()=>{skr.current=false},1000)}
-  function repChange(rid,field,val){const adminOnly=field==='biz'||field==='mng';if((adminOnly&&!admin)||(date<ts()&&!admin))return;const v=(val||'').replace(/[^0-9]/g,'').slice(0,9);setBoard(b=>{const reports={...(b.reports||{})};reports[rid]={...(reports[rid]||{}),[field]:v};return {...b,reports}})}
-  function repSave(){if(date<ts()&&!admin)return;setBoard(b=>{if(b){skr.current=true;sset(kf(branch,date),b).then(ok=>{setSaveErr(!ok);setTimeout(()=>{skr.current=false},800)})}return b})}
+  function repChange(rid,field,val){if(!admin&&((date<ts())||(meta&&meta.repLock)))return;const v=(val||'').replace(/[^0-9]/g,'').slice(0,9);setBoard(b=>{const reports={...(b.reports||{})};reports[rid]={...(reports[rid]||{}),[field]:v};return {...b,reports}})}
+  function repSave(){if(!admin&&((date<ts())||(meta&&meta.repLock)))return;setBoard(b=>{if(b){skr.current=true;sset(kf(branch,date),b).then(ok=>{setSaveErr(!ok);setTimeout(()=>{skr.current=false},800)})}return b})}
+  function patchMeta(p){setMeta(m=>{const nm={...m,...p};skr.current=true;sset(mk(branch),nm).then(ok=>{setSaveErr(!ok);setTimeout(()=>{skr.current=false},600)});return nm})}
+  function repAddCol(){if(!admin)return;const cols=[...(meta.repCols||[])];if(cols.length>=6)return;cols.push({id:'c'+uid(),label:'עמודה חדשה'});patchMeta({repCols:cols})}
+  function repRenameCol(id,label){if(!admin)return;patchMeta({repCols:(meta.repCols||[]).map(c=>c.id===id?{...c,label:(label||'').trim()||c.label}:c)})}
+  function repRemoveCol(id){if(!admin)return;patchMeta({repCols:(meta.repCols||[]).filter(c=>c.id!==id)})}
+  function repToggleLock(){if(!admin)return;patchMeta({repLock:!(meta&&meta.repLock)})}
   const[qy,setQy]=useState(()=>qOf(ts()).y);const[qq,setQq]=useState(()=>qOf(ts()).q)
   const[qData,setQData]=useState(null);const[qLoading,setQLoading]=useState(false);const[qTick,setQTick]=useState(0)
   useEffect(()=>{let dead=false;setQLoading(true);sget(kq(branch,qy,qq)).then(v=>{if(dead)return;setQData(v&&typeof v==='object'?{targets:v.targets||{},actuals:v.actuals||{},names:Array.isArray(v.names)?v.names:[]}:{targets:{},actuals:{},names:[]});setQLoading(false);setQTick(t=>t+1)}).catch(()=>{if(!dead){setQData({targets:{},actuals:{},names:[]});setQLoading(false)}})
@@ -296,7 +302,7 @@ export default function App(){
   async function weekShot(){const d=await computeWeekly();await captureWeek({...d,headline:'📈 דיווח שבועי מצטבר',subline:`${meta.name} · שבוע ${d.range} · ראשון–חמישי`},`week-${date}.png`,`דיווח שבועי ${d.range}`)}
   function openRange(){const wk=weekDates(date);setRangeFrom(wk[0]);setRangeTo(date);setShotMenu(false);setRangeOpen(true)}
   async function rangeShot(){const f=rangeFrom<=rangeTo?rangeFrom:rangeTo,t=rangeFrom<=rangeTo?rangeTo:rangeFrom;const days=datesBetween(f,t);const{list,totals}=await aggregateDays(days);setRangeOpen(false);await captureWeek({list,totals,headline:'📅 דיווח לפי טווח תאריכים',subline:`${meta.name} · ${dshort(f)}\u2013${dshort(t)} (${days.length} ימים)`},`range-${f}_${t}.png`,`דיווח ${dshort(f)}-${dshort(t)}`)}
-  function buildSummary(){if(!board)return'';const rows=board.rows,tg=board.targets;const tot=rows.length*tg.length;const dn=Object.keys(board.cells).filter(k=>board.cells[k]).length;const pct=tot?Math.round(dn/tot*100):0;const bingo=rows.filter(r=>tg.length>0&&tg.every(t=>board.cells[`${r.id}::${t.id}`]));let s=`🎯 סיכום יום · ${hd(date)}\n\n✅ הושלמו: ${dn}/${tot} (${pct}%)\n`;if(bingo.length)s+=`🎉 בינגו מלא: ${bingo.map(r=>r.name).join(', ')}\n`;s+=`\n👤 לפי בנקאי:\n`;rows.forEach(r=>{const c=tg.filter(t=>board.cells[`${r.id}::${t.id}`]).length;s+=`• ${r.name}: ${c}/${tg.length}${tg.length>0&&c===tg.length?' 🏆':''}\n`});s+=`\n🎯 לפי יעד:\n`;tg.forEach(t=>{const c=rows.filter(r=>board.cells[`${r.id}::${t.id}`]).length;s+=`• ${t.label}: ${c}/${rows.length}\n`});const rep=board.reports||{};const rl=rows.map(r=>{const rr=rep[r.id]||{};const c=parseInt(rr.credit,10)||0;const g=parseInt(rr.recruit,10)||0;const p=[];if(c>0)p.push(`${c} א ₪ אשראי`);if(g>0)p.push(g===1?'גיוס אחד':`${g} גיוסים`);return p.length?`• ${r.name}: ${p.join(' ו־')}`:null}).filter(Boolean);if(rl.length)s+=`\n📊 דיווח ביצועים:\n`+rl.join('\n')+'\n';return s}
+  function buildSummary(){if(!board)return'';const rows=board.rows,tg=board.targets;const tot=rows.length*tg.length;const dn=Object.keys(board.cells).filter(k=>board.cells[k]).length;const pct=tot?Math.round(dn/tot*100):0;const bingo=rows.filter(r=>tg.length>0&&tg.every(t=>board.cells[`${r.id}::${t.id}`]));let s=`🎯 סיכום יום · ${hd(date)}\n\n✅ הושלמו: ${dn}/${tot} (${pct}%)\n`;if(bingo.length)s+=`🎉 בינגו מלא: ${bingo.map(r=>r.name).join(', ')}\n`;s+=`\n👤 לפי בנקאי:\n`;rows.forEach(r=>{const c=tg.filter(t=>board.cells[`${r.id}::${t.id}`]).length;s+=`• ${r.name}: ${c}/${tg.length}${tg.length>0&&c===tg.length?' 🏆':''}\n`});s+=`\n🎯 לפי יעד:\n`;tg.forEach(t=>{const c=rows.filter(r=>board.cells[`${r.id}::${t.id}`]).length;s+=`• ${t.label}: ${c}/${rows.length}\n`});const rep=board.reports||{};const xtra=[['biz','יוזמות'],['mng','ניהול קשר'],...(((meta&&meta.repCols)||[]).map(c=>[c.id,c.label]))];const rl=rows.map(r=>{const rr=rep[r.id]||{};const c=parseInt(rr.credit,10)||0;const g=parseInt(rr.recruit,10)||0;const p=[];if(c>0)p.push(`${c} א ₪ אשראי`);if(g>0)p.push(g===1?'גיוס אחד':`${g} גיוסים`);xtra.forEach(([id,label])=>{const n=parseInt(rr[id],10)||0;if(n>0)p.push(`${label}: ${n}`)});return p.length?`• ${r.name}: ${p.join(' · ')}`:null}).filter(Boolean);if(rl.length)s+=`\n📊 דיווח ביצועים:\n`+rl.join('\n')+'\n';return s}
   function openSummary(){setSumText(buildSummary());setCopied(false);setSumOpen(true)}
   function copySummary(){try{navigator.clipboard.writeText(sumText);setCopied(true);setTimeout(()=>setCopied(false),1600)}catch(e){setCopied(false)}}
   async function shareSummary(){const iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);try{if(navigator.share&&!iOS){await navigator.share({text:sumText});return}}catch(e){if(e.name==='AbortError')return}
@@ -313,7 +319,7 @@ export default function App(){
   if(meta===null)return<NotFound C={C} df={df} ff={ff} branch={branch}/>
   if(needsSetup)return<Setup C={C} df={df} ff={ff} branch={branch} meta={meta} onDone={()=>location.reload()}/>
   const shotMode=new URLSearchParams(location.search).get('shot')==='1'
-  if(shotMode)return<div style={{background:'#0E1B2E',minHeight:'100vh',fontFamily:ff}}><div id="shotwrap" style={{background:'#0E1B2E',padding:22,display:'inline-block',direction:'rtl'}}>{board?<><div style={{color:C.gold,fontFamily:df,fontWeight:800,fontSize:23,marginBottom:14,textAlign:'right'}}>{`\ud83c\udfaf \u05dc\u05d5\u05d7 \u05d9\u05e2\u05d3\u05d9\u05dd \u00b7 ${hd(date)}`}</div><Cap C={C} board={board}/></>:<div style={{color:C.sub,padding:20}}>{'\u05d8\u05d5\u05e2\u05df\u2026'}</div>}</div></div>
+  if(shotMode)return<div style={{background:'#0E1B2E',minHeight:'100vh',fontFamily:ff}}><div id="shotwrap" style={{background:'#0E1B2E',padding:22,display:'inline-block',direction:'rtl'}}>{board?<><div style={{color:C.gold,fontFamily:df,fontWeight:800,fontSize:23,marginBottom:14,textAlign:'right'}}>{`\ud83c\udfaf \u05dc\u05d5\u05d7 \u05d9\u05e2\u05d3\u05d9\u05dd \u00b7 ${hd(date)}`}</div><Cap C={C} board={board} repCols={(meta&&meta.repCols)||[]}/></>:<div style={{color:C.sub,padding:20}}>{'\u05d8\u05d5\u05e2\u05df\u2026'}</div>}</div></div>
   return(
     /* ── overflowX:hidden מונע גלילה אופקית של הדף כולו ── */
     <div dir="rtl" style={{minHeight:'100vh',background:C.bg,fontFamily:ff,color:C.white,overflowX:'hidden'}}>
@@ -359,7 +365,7 @@ export default function App(){
 
         {loading?<div style={{textAlign:'center',padding:60,color:C.sub}}>{'טוען…'}</div>:!board?
           <div style={{background:C.board,borderRadius:18,color:C.ink,padding:48,textAlign:'center'}}><div style={{fontSize:44,marginBottom:10}}>{'🗓️'}</div><div style={{fontWeight:700,fontSize:17}}>{'אין לוח לתאריך זה'}</div><div style={{color:C.sub,fontSize:14,marginTop:6}}>{'תאריך עבר שלא הוגדר בו לוח.'}</div></div>:
-          <div ref={boardRef}>{tab==='board'?<Bo board={board} admin={admin} locked={locked} pool={pool} celebrate={celebrate} onToggle={tc} onRenameTarget={rnt} onRemoveTarget={rt} onRemoveRow={rr} onSetRowName={srn} onAddTarget={at} onAddRow={ar}/>:tab==='report'?<Rep C={C} board={board} locked={locked} admin={admin} onChange={repChange} onSave={repSave} onWeekly={openWeekly}/>:tab==='sched'?<Sched C={C} board={board} locked={locked} onMode={schMode} onAssign={schAssign} onAddSlot={schAdd} onRemoveSlot={schRemove} onTimeChange={schTimeChange} onTimeSave={schTimeSave} onReset={schReset}/>:<Quota C={C} board={board} pool={pool} admin={admin} data={qData} loading={qLoading} y={qy} q={qq} tick={qTick} onShift={dv=>{const n=qShift(qy,qq,dv);setQy(n.y);setQq(n.q)}} onChange={qChange} onSave={qSave} onAddName={qAddName} onRemoveName={qRemoveName}/>}</div>
+          <div ref={boardRef}>{tab==='board'?<Bo board={board} admin={admin} locked={locked} pool={pool} celebrate={celebrate} onToggle={tc} onRenameTarget={rnt} onRemoveTarget={rt} onRemoveRow={rr} onSetRowName={srn} onAddTarget={at} onAddRow={ar}/>:tab==='report'?<Rep C={C} board={board} locked={locked} admin={admin} meta={meta} onChange={repChange} onSave={repSave} onWeekly={openWeekly} onAddCol={repAddCol} onRenameCol={repRenameCol} onRemoveCol={repRemoveCol} onToggleLock={repToggleLock}/>:tab==='sched'?<Sched C={C} board={board} locked={locked} onMode={schMode} onAssign={schAssign} onAddSlot={schAdd} onRemoveSlot={schRemove} onTimeChange={schTimeChange} onTimeSave={schTimeSave} onReset={schReset}/>:<Quota C={C} board={board} pool={pool} admin={admin} data={qData} loading={qLoading} y={qy} q={qq} tick={qTick} onShift={dv=>{const n=qShift(qy,qq,dv);setQy(n.y);setQq(n.q)}} onChange={qChange} onSave={qSave} onAddName={qAddName} onRemoveName={qRemoveName}/>}</div>
         }
 
         {tab==='board'&&<div style={{display:'flex',justifyContent:'center',gap:20,marginTop:18,color:C.sub,fontSize:12}}>
@@ -409,7 +415,7 @@ export default function App(){
 
         {capturing&&board&&<div ref={capRef} aria-hidden style={{position:'absolute',left:-99999,top:0,width:'fit-content',background:'#0E1B2E',padding:22,boxSizing:'border-box'}}>
           <div style={{color:C.gold,fontFamily:df,fontWeight:800,fontSize:23,marginBottom:14,textAlign:'right',direction:'rtl'}}>{`🎯 לוח יעדים · ${hd(date)}`}</div>
-          <Cap C={C} board={board}/>
+          <Cap C={C} board={board} repCols={(meta&&meta.repCols)||[]}/>
         </div>}
 
         {capW&&capWeekData&&<div ref={capWRef} aria-hidden dir="rtl" style={{position:'absolute',left:-99999,top:0,width:'fit-content',background:'#0E1B2E',padding:22,boxSizing:'border-box'}}>
@@ -570,40 +576,51 @@ function Bo({board,admin,locked,pool,celebrate,onToggle,onRenameTarget,onRemoveT
 const RF=({children})=><>{children}</>
 
 /* ══ PERFORMANCE REPORT ══ */
-function Rep({C,board,locked,capture,admin,onChange,onSave,onWeekly}){
+function Rep({C,board,locked,capture,admin,meta,onChange,onSave,onWeekly,onAddCol,onRenameCol,onRemoveCol,onToggleLock}){
   const f=`'Heebo','Segoe UI',system-ui,Arial,sans-serif`
   const rows=board.rows,rep=board.reports||{}
+  const custom=(meta&&Array.isArray(meta.repCols))?meta.repCols:[]
+  const cols=[...BASECOLS.map(([id,label])=>({id,label,base:true})),...custom.map(c=>({id:c.id,label:c.label,base:false}))]
+  const repLock=!!(meta&&meta.repLock)
+  const dis=capture||(!admin&&(locked||repLock))
   const base={width:'100%',boxSizing:'border-box',border:`1px solid ${C.line}`,borderRadius:9,textAlign:'center',fontFamily:f,fontSize:16,fontWeight:800,color:C.ink,padding:'12px 2px',outline:'none'}
-  const inpS=dis=>({...base,background:dis?'#EFEDE4':'#fff'})
+  const inpS=d=>({...base,background:d?'#EFEDE4':'#fff'})
   const th={fontFamily:f,fontWeight:800,fontSize:11.5,color:C.ink,textAlign:'center',padding:'0 0 4px',lineHeight:1.15}
   const cw='58px'
   return(
     <div style={{background:C.board,borderRadius:20,padding:12,boxShadow:'0 12px 36px rgba(0,0,0,.4)'}}>
-      {!capture&&onWeekly&&<button onClick={onWeekly} style={{width:'100%',marginBottom:12,display:'flex',alignItems:'center',justifyContent:'center',gap:8,background:'#12243a',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:12,padding:'12px',fontWeight:800,fontSize:14,cursor:'pointer',fontFamily:f}}>{'📈 דיווח שבועי מצטבר'}</button>}
-      <div style={{display:'grid',gridTemplateColumns:`minmax(52px,1fr) ${cw} ${cw} ${cw} ${cw}`,gap:5,alignItems:'center'}}>
+      {!capture&&onWeekly&&<button onClick={onWeekly} style={{width:'100%',marginBottom:10,display:'flex',alignItems:'center',justifyContent:'center',gap:8,background:'#12243a',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:12,padding:'12px',fontWeight:800,fontSize:14,cursor:'pointer',fontFamily:f}}>{'📈 דיווח שבועי מצטבר'}</button>}
+      {!capture&&admin&&<div style={{display:'flex',gap:8,marginBottom:10}}>
+        <button onClick={onAddCol} style={{flex:1,background:'#12243a',color:C.gold,border:`1.5px dashed ${C.gold}`,borderRadius:12,padding:'10px',fontWeight:800,fontSize:13,cursor:'pointer',fontFamily:f}}>{'➕ הוסף עמודה'}</button>
+        <button onClick={onToggleLock} style={{flex:1,background:repLock?C.gold:'#12243a',color:repLock?C.panel2:C.goldSoft,border:`1.5px solid ${C.gold}`,borderRadius:12,padding:'10px',fontWeight:800,fontSize:13,cursor:'pointer',fontFamily:f}}>{repLock?'🔓 פתח דיווח':'🔒 נעל דיווח'}</button>
+      </div>}
+      {!capture&&repLock&&<div style={{background:'#F4E0DC',border:`1px solid ${C.pendBd}`,color:C.pend,borderRadius:10,padding:'8px 10px',fontSize:12.5,fontWeight:700,textAlign:'center',marginBottom:10,fontFamily:f}}>{admin?'🔒 הדיווח נעול — הצוות בצפייה בלבד. אתה (אדמין) עדיין יכול לערוך.':'🔒 הדיווח נעול על ידי המנהל — צפייה בלבד.'}</div>}
+      <div style={{overflowX:'auto',WebkitOverflowScrolling:'touch'}}>
+      <div style={{display:'grid',gridTemplateColumns:`minmax(72px,1fr) repeat(${cols.length},${cw})`,gap:5,alignItems:'center',minWidth:76+cols.length*63}}>
         <div style={{...th,textAlign:'right',paddingRight:4}}>{'בנקאי'}</div>
-        <div style={th}>{'אשראי'}</div>
-        <div style={th}>{'גיוס'}</div>
-        <div style={th}>{'יוזמות 🔒'}</div>
-        <div style={th}>{'ניהול קשר 🔒'}</div>
+        {cols.map(c=>(!capture&&admin&&!c.base)
+          ? <div key={c.id} style={{display:'flex',flexDirection:'column',alignItems:'center',gap:1}}>
+              <div onClick={()=>onRemoveCol(c.id)} title="הסר עמודה" style={{cursor:'pointer',color:C.pend,fontSize:12,lineHeight:1,fontWeight:800}}>{'✕'}</div>
+              <EL value={c.label} onSave={l=>onRenameCol(c.id,l)} style={{...th,fontSize:11}}/>
+            </div>
+          : <div key={c.id} style={th}>{c.label}</div>)}
         {rows.map(r=>{const v=rep[r.id]||{};return(<RF key={r.id}>
           <div style={{background:'#FBFAF3',border:`1px solid ${C.line}`,borderRadius:9,padding:'12px 6px',textAlign:'right',fontFamily:f,fontWeight:800,fontSize:13.5,color:C.ink,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{r.name}</div>
-          <input type="tel" inputMode="numeric" disabled={locked||capture} value={v.credit||''} onChange={e=>onChange(r.id,'credit',e.target.value)} onBlur={onSave} placeholder="0" style={inpS(locked)}/>
-          <input type="tel" inputMode="numeric" disabled={locked||capture} value={v.recruit||''} onChange={e=>onChange(r.id,'recruit',e.target.value)} onBlur={onSave} placeholder="0" style={inpS(locked)}/>
-          <input type="tel" inputMode="numeric" disabled={!admin||capture} value={v.biz||''} onChange={e=>onChange(r.id,'biz',e.target.value)} onBlur={onSave} placeholder="0" style={inpS(!admin)}/>
-          <input type="tel" inputMode="numeric" disabled={!admin||capture} value={v.mng||''} onChange={e=>onChange(r.id,'mng',e.target.value)} onBlur={onSave} placeholder="0" style={inpS(!admin)}/>
+          {cols.map(c=><input key={c.id} type="tel" inputMode="numeric" disabled={dis} value={v[c.id]||''} onChange={e=>onChange(r.id,c.id,e.target.value)} onBlur={onSave} placeholder="0" style={inpS(dis)}/>)}
         </RF>)})}
       </div>
-      {!capture&&<div style={{color:C.ink,opacity:.6,fontSize:12,marginTop:12,textAlign:'center',fontFamily:f}}>{locked?'🔒 יום עבר · לצפייה בלבד.':'אשראי/גיוס — לצוות · יוזמות/ניהול קשר (🔒) — אדמין בלבד · נשמר אוטומטית.'}</div>}
+      </div>
+      {!capture&&<div style={{color:C.ink,opacity:.6,fontSize:12,marginTop:12,textAlign:'center',fontFamily:f}}>{locked?'🔒 יום עבר · לצפייה בלבד.':(admin?'מצב אדמין · אפשר להוסיף/לערוך/למחוק עמודות · נשמר אוטומטית.':'נשמר אוטומטית.')}</div>}
     </div>
   )
 }
 
 /* ══ COMBINED CAPTURE TABLE (one continuous row per banker: name · targets · credit · recruit) ══ */
-function Cap({C,board}){
+function Cap({C,board,repCols}){
   const f=`'Heebo','Segoe UI',system-ui,Arial,sans-serif`
   const NW=94,CW=58,RW=68
-  const cols=`${NW}px repeat(${board.targets.length},${CW}px) ${RW}px ${RW}px ${RW}px ${RW}px`
+  const rcols=[...BASECOLS,...((Array.isArray(repCols)?repCols:[]).map(c=>[c.id,c.label]))]
+  const cols=`${NW}px repeat(${board.targets.length},${CW}px) repeat(${rcols.length},${RW}px)`
   const rep=board.reports||{}
   const th=full=>({color:C.ink,fontSize:12,fontWeight:800,textAlign:'center',display:'flex',alignItems:'flex-end',justifyContent:'center',minHeight:46,lineHeight:1.2,paddingBottom:4,borderBottom:`2.5px solid ${full?C.done:C.boardLine}`})
   const repTh={color:'#8A6B22',fontSize:12,fontWeight:800,textAlign:'center',display:'flex',alignItems:'flex-end',justifyContent:'center',minHeight:46,lineHeight:1.2,paddingBottom:4,borderBottom:`2.5px solid ${C.gold}`}
@@ -613,23 +630,17 @@ function Cap({C,board}){
       <div style={{display:'grid',gridTemplateColumns:cols,gap:5}}>
         <div/>
         {board.targets.map(t=>{const cf=board.rows.length>0&&board.rows.every(r=>board.cells[`${r.id}::${t.id}`]);return<div key={t.id} style={th(cf)}>{t.label}</div>})}
-        <div style={repTh}>{'אשראי (א׳)'}</div>
-        <div style={repTh}>{'גיוס'}</div>
-        <div style={repTh}>{'יוזמות'}</div>
-        <div style={repTh}>{'ניהול קשר'}</div>
+        {rcols.map(([id,label])=><div key={id} style={repTh}>{id==='credit'?'אשראי (א׳)':label}</div>)}
         {board.rows.map(r=>{
           const rf=board.targets.length>0&&board.targets.every(t=>board.cells[`${r.id}::${t.id}`])
-          const rr=rep[r.id]||{},c=parseInt(rr.credit,10)||0,g=parseInt(rr.recruit,10)||0,bz=parseInt(rr.biz,10)||0,mn=parseInt(rr.mng,10)||0
+          const rr=rep[r.id]||{}
           return(<RF key={r.id}>
             <div style={{display:'flex',alignItems:'center',gap:4,background:rf?'#FBF3D9':C.white,border:`1.5px solid ${rf?C.gold:C.boardLine}`,borderRadius:12,padding:'0 8px',height:54}}>
               <span style={{flex:1,color:C.ink,fontSize:13,fontWeight:800,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.name}</span>
               {rf&&<span style={{fontSize:13}}>{'🎉'}</span>}
             </div>
             {board.targets.map(t=>{const done=!!board.cells[`${r.id}::${t.id}`];return<div key={t.id} style={{height:54,borderRadius:12,background:done?C.doneBg:C.pendBg,border:`2px solid ${done?C.doneBd:C.pendBd}`,fontSize:22,display:'flex',alignItems:'center',justifyContent:'center'}}>{done?'✅':'❌'}</div>})}
-            <div style={repCell}>{c>0?c:'—'}</div>
-            <div style={repCell}>{g>0?g:'—'}</div>
-            <div style={repCell}>{bz>0?bz:'—'}</div>
-            <div style={repCell}>{mn>0?mn:'—'}</div>
+            {rcols.map(([id])=>{const n=parseInt(rr[id],10)||0;return<div key={id} style={repCell}>{n>0?n:'—'}</div>})}
           </RF>)
         })}
       </div>
