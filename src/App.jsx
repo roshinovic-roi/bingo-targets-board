@@ -313,6 +313,20 @@ export default function App(){
   async function shot(){if(!board)return;setCapturing(true);await new Promise(r=>setTimeout(r,180));try{const el=capRef.current;if(!el)throw new Error('render');const canvas=await html2canvas(el,{backgroundColor:'#0E1B2E',scale:2,useCORS:true});canvas.toBlob(async blob=>{if(!blob)return;const file=new File([blob],`bingo-${date}.png`,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:`לוח יעדים ${date}`});return}catch(e){if(e.name==='AbortError')return}}const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`bingo-${date}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},'image/png')}catch(e){alert('שגיאה בצילום המסך: '+e.message)}finally{setCapturing(false)}}
   async function schedShot(){if(!board)return;setCapS(true);await new Promise(r=>setTimeout(r,180));try{const el=capSRef.current;if(!el)throw new Error('render');const canvas=await html2canvas(el,{backgroundColor:'#0E1B2E',scale:2,useCORS:true});canvas.toBlob(async blob=>{if(!blob)return;const file=new File([blob],`loz-${date}.png`,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:`לו״ז עמדה סגורה ${date}`});return}catch(e){if(e.name==='AbortError')return}}const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`loz-${date}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},'image/png')}catch(e){alert('שגיאה בצילום המסך: '+e.message)}finally{setCapS(false)}}
 
+
+  /* ── עיצוב חדש (כיוון א׳): מצב מסכים, ניווט בין ימים, מספרי צוות ── */
+  const[screen,setScreen]=useState('main') // 'main' | 'settings'
+  const[gearOpen,setGearOpen]=useState(false)
+  const[vidOpen,setVidOpen]=useState(false)
+  const[poolOpen,setPoolOpen]=useState(false)
+  const[codeBox,setCodeBox]=useState(false);const[newCode,setNewCode]=useState('');const[codeMsg,setCodeMsg]=useState('')
+  const[clearAsk,setClearAsk]=useState(false)
+  useEffect(()=>{if(admin)setScreen('settings');else setScreen('main')},[admin])
+  const today=ts()
+  function shiftDay(n){const[y,m,d]=date.split('-').map(Number);const x=new Date(Date.UTC(y,m-1,d+n));setDate(`${x.getUTCFullYear()}-${_pad2(x.getUTCMonth()+1)}-${_pad2(x.getUTCDate())}`)}
+  function changeCode(){if(newCode.length<3){setCodeMsg('קוד חדש: לפחות 3 תווים');return}patchMeta({code:newCode});setNewCode('');setCodeMsg('הקוד הוחלף ✓')}
+  function teamLink(){patchMeta({onb:{...((meta&&meta.onb)||{}),link:true}});shareLink()}
+  function goTab(t){setScreen('main');setTab(t);window.scrollTo(0,0)}
   if(branch==='admin')return<SuperAdmin C={C} df={df} ff={ff}/>
   if(!branch)return<Landing C={C} df={df} ff={ff}/>
   if(meta===undefined)return<div style={{minHeight:'100vh',background:C.bg,color:C.sub,display:'flex',alignItems:'center',justifyContent:'center',fontFamily:ff,fontSize:15}}>{'\u05d8\u05d5\u05e2\u05df\u2026'}</div>
@@ -320,297 +334,550 @@ export default function App(){
   if(needsSetup)return<Setup C={C} df={df} ff={ff} branch={branch} meta={meta} onDone={()=>location.reload()}/>
   const shotMode=new URLSearchParams(location.search).get('shot')==='1'
   if(shotMode)return<div style={{background:'#0E1B2E',minHeight:'100vh',fontFamily:ff}}><div id="shotwrap" style={{background:'#0E1B2E',padding:22,display:'inline-block',direction:'rtl'}}>{board?<><div style={{color:C.gold,fontFamily:df,fontWeight:800,fontSize:23,marginBottom:14,textAlign:'right'}}>{`\ud83c\udfaf \u05dc\u05d5\u05d7 \u05d9\u05e2\u05d3\u05d9\u05dd \u00b7 ${hd(date)}`}</div><Cap C={C} board={board} repCols={(meta&&meta.repCols)||[]}/></>:<div style={{color:C.sub,padding:20}}>{'\u05d8\u05d5\u05e2\u05df\u2026'}</div>}</div></div>
-  return(
-    /* ── overflowX:hidden מונע גלילה אופקית של הדף כולו ── */
-    <div dir="rtl" style={{minHeight:'100vh',background:C.bg,fontFamily:ff,color:C.white,overflowX:'hidden'}}>
-      <div style={{maxWidth:1060,margin:'0 auto',padding:'18px 12px 48px'}}>
-        <header style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:12,marginBottom:10,flexWrap:'wrap'}}>
-          <div>
-            <h1 style={{fontFamily:df,fontWeight:800,fontSize:28,lineHeight:1.1,color:C.white,margin:0}}>{'\u05dc\u05d5\u05d7 \u05d4\u05d9\u05e2\u05d3\u05d9\u05dd'}</h1>
-            <div style={{color:C.gold,fontSize:13,fontWeight:600,marginTop:3}}>{`${meta.name} \u00b7 \u05d1\u05d9\u05e0\u05d2\u05d5 \u05d9\u05e2\u05d3\u05d9\u05dd \u05d9\u05d5\u05de\u05d9`}</div>
+  /* ══ מסך ראשי · עיצוב חדש ══ */
+  const isToday=date===today
+  const wrap={maxWidth:520,margin:'0 auto',padding:'16px 14px 104px',boxSizing:'border-box'}
+  const iconBtn={width:44,height:44,borderRadius:12,background:C.panel,border:`1px solid ${C.line}`,color:C.goldSoft,display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',flexShrink:0,padding:0}
+  const arrowBtn={width:44,height:40,border:'none',background:'transparent',color:C.goldSoft,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}
+  const pill={background:C.gold,color:C.panel2,fontSize:12,fontWeight:800,borderRadius:99,padding:'5px 11px',border:'none',fontFamily:ff,flexShrink:0}
+  const kpi=board?(()=>{const rep=board.reports||{};let cr=0,rc=0;board.rows.forEach(r=>{const x=rep[r.id]||{};cr+=parseInt(x.credit,10)||0;rc+=parseInt(x.recruit,10)||0});return{cr,rc}})():{cr:0,rc:0}
+  const TABS=[['board','grid','היום'],['report','bars','דיווח'],['sched','clock','עמדה סגורה'],['quota','target','יעדי רבעון']]
+  const ringC=213.6
+  const teamDone=!(pool.length===DP.length&&pool.every((n,i)=>n===DP[i]))
+  const targetsDone=!!(board&&board.targets.some(t=>!/^יעד \d+$/.test(t.label)))
+  const linkDone=!!(meta&&meta.onb&&meta.onb.link)
+  const onbCount=[teamDone,targetsDone,linkDone].filter(Boolean).length
+
+  const settingsView=(
+    <div style={wrap}>
+      <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:16}}>
+        <button aria-label="חזרה ללוח" onClick={()=>setScreen('main')} style={iconBtn}><Ic n="chevR" s={20}/></button>
+        <div>
+          <h1 style={{fontFamily:df,fontWeight:900,fontSize:24,lineHeight:1.1,margin:0}}>ניהול הסניף</h1>
+          <div style={{color:C.gold,fontSize:13,fontWeight:700,marginTop:2}}>{meta.name} · כל ההגדרות במקום אחד</div>
+        </div>
+      </div>
+
+      <div style={{background:C.board,color:C.ink,borderRadius:18,padding:16,display:'flex',flexDirection:'column',gap:12,marginBottom:18}}>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}}>
+          <h2 style={{margin:0,fontSize:17,fontWeight:800}}>{onbCount===3?'הסניף מוכן לעבודה':'מנהל/ת חדש/ה? מתחילים כאן'}</h2>
+          <span style={{fontSize:13,fontWeight:800,color:SUB}}>{onbCount} מתוך 3</span>
+        </div>
+        <Step n={1} done={teamDone} label="עדכנו את רשימת שמות הצוות" action="לעדכון" onAction={()=>setPoolOpen(true)}/>
+        <Step n={2} done={targetsDone} label="קבעו את יעדי היום (לחיצה על שם יעד בלוח)" action="ללוח" onAction={()=>goTab('board')}/>
+        <Step n={3} done={linkDone} label="שלחו לצוות את הקישור ללוח" action="שליחה" onAction={teamLink}/>
+      </div>
+
+      <SGroup title="הלוח היומי">
+        <SRow title="בנקאים ויעדים בלוח" sub={`${board?board.rows.length:0} בנקאים · ${board?board.targets.length:0} יעדים · עורכים ישירות בלוח`} onClick={()=>goTab('board')}/>
+        <SRow title="רשימת שמות הבנקאים" sub={`${pool.filter(Boolean).length} שמות · מופיעים בתפריט הבחירה בלוח`} onClick={()=>setPoolOpen(o=>!o)} open={poolOpen}/>
+        {poolOpen&&<div style={{padding:'4px 14px 14px',display:'flex',flexDirection:'column',gap:8,borderBottom:`1px solid ${C.line}`}}>
+          {pool.map((n,i)=>(
+            <div key={i} style={{display:'flex',gap:8,alignItems:'center'}}>
+              <input value={n} autoFocus={n===''} onChange={e=>ep(i,e.target.value)} onBlur={cp} placeholder="שם בנקאי" aria-label={`שם בנקאי ${i+1}`} style={{flex:1,minWidth:0,background:C.panel2,color:C.white,border:`1px solid ${C.line}`,borderRadius:10,padding:'11px 12px',fontFamily:ff,fontSize:15,outline:'none'}}/>
+              {pool.length>1&&<button onClick={()=>pDel(i)} aria-label={`הסרת ${n||'שם'}`} style={{...iconBtn,background:'transparent',color:'#F0C4BE'}}><Ic n="x" s={18}/></button>}
+            </div>
+          ))}
+          <button onClick={pAdd} style={{minHeight:44,background:'transparent',color:C.gold,border:`1.5px dashed ${C.gold}`,borderRadius:10,fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:ff}}>+ הוספת שם</button>
+        </div>}
+        <SRow title="עמודות בדיווח הביצועים" sub={`${4+((meta.repCols||[]).length)} עמודות · מוסיפים ועורכים בלשונית דיווח`} onClick={()=>goTab('report')}/>
+        <SRow title="יעדי גיוס לרבעון" sub="יעד וביצוע לכל בנקאי · עורכים בלשונית יעדי רבעון" onClick={()=>goTab('quota')} last/>
+      </SGroup>
+
+      <SGroup title="נעילות">
+        <label style={{minHeight:60,display:'flex',alignItems:'center',gap:12,padding:'8px 14px',borderBottom:`1px solid ${C.line}`,cursor:'pointer'}}>
+          <span style={{flex:1,display:'flex',flexDirection:'column',gap:2}}><span style={{fontSize:15,fontWeight:700}}>נעילת דיווח הביצועים</span><span style={{fontSize:13,color:MUTED}}>{meta.repLock?'נעול: הצוות רואה ולא יכול לערוך':'פתוח: כל הצוות יכול לעדכן'}</span></span>
+          <input type="checkbox" checked={!!meta.repLock} onChange={repToggleLock} style={{width:24,height:24,accentColor:C.gold}}/>
+        </label>
+        <div style={{minHeight:60,display:'flex',flexDirection:'column',justifyContent:'center',gap:2,padding:'8px 14px'}}>
+          <span style={{fontSize:15,fontWeight:700}}>ימים שעברו</span><span style={{fontSize:13,color:MUTED}}>נעולים לצוות · במצב ניהול אפשר לתקן בהם</span>
+        </div>
+      </SGroup>
+
+      <SGroup title="שיתוף והדרכה">
+        <SRow title="שליחת קישור לצוות" sub="הודעה מוכנה לוואטסאפ עם הקישור ללוח" onClick={teamLink}/>
+        <SRow title="סרטון הדרכה" sub="דקה אחת שמראה את כל הלוח" onClick={()=>setVidOpen(true)}/>
+        <SRow title="החלפת קוד המנהל" sub="הקוד שפותח את מסך הניהול" onClick={()=>{setCodeBox(o=>!o);setCodeMsg('')}} open={codeBox} last={!codeBox}/>
+        {codeBox&&<div style={{padding:'4px 14px 14px',display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
+          <input type="password" value={newCode} onChange={e=>{setNewCode(e.target.value);setCodeMsg('')}} placeholder="קוד חדש" aria-label="קוד מנהל חדש" style={{flex:1,minWidth:140,background:C.panel2,color:C.white,border:`1px solid ${C.line}`,borderRadius:10,padding:'11px 12px',fontFamily:ff,fontSize:15,outline:'none'}}/>
+          <button onClick={changeCode} style={{minHeight:44,background:C.gold,color:C.panel2,border:'none',borderRadius:10,padding:'0 16px',fontWeight:800,fontSize:14,cursor:'pointer',fontFamily:ff}}>שמירה</button>
+          {codeMsg&&<div style={{width:'100%',fontSize:13,color:codeMsg.includes('✓')?'#7FCF9A':'#F0C4BE'}}>{codeMsg}</div>}
+        </div>}
+      </SGroup>
+
+      <SGroup title="פעולות שדורשות זהירות" danger>
+        <div style={{padding:'10px 14px',borderBottom:`1px solid ${C.line}`,display:'flex',flexDirection:'column',gap:8}}>
+          <span style={{display:'flex',flexDirection:'column',gap:2}}><span style={{fontSize:15,fontWeight:700}}>העתקת מבנה מיום אחר</span><span style={{fontSize:13,color:MUTED}}>אותם בנקאים ויעדים ללוח של {wd(date)}, בלי סימונים</span></span>
+          <div style={{display:'flex',gap:8}}>
+            <input type="date" value={copyFrom} onChange={e=>setCopyFrom(e.target.value)} aria-label="תאריך להעתקה" style={{flex:1,minWidth:0,background:C.panel2,color:C.white,border:`1px solid ${C.line}`,borderRadius:10,padding:'10px 12px',fontFamily:ff,fontSize:14,outline:'none'}}/>
+            <button onClick={()=>csf(copyFrom)} disabled={!copyFrom} style={{minHeight:44,background:copyFrom?C.gold:C.panel2,color:copyFrom?C.panel2:C.sub,border:'none',borderRadius:10,padding:'0 16px',fontWeight:800,fontSize:14,cursor:copyFrom?'pointer':'default',fontFamily:ff}}>העתקה</button>
           </div>
-          <div style={{display:'flex',alignItems:'center',gap:8,background:C.panel,border:`1px solid ${C.line}`,borderRadius:12,padding:'8px 13px',flexShrink:0}}>
-            <span>{'\ud83d\udcc5'}</span>
-            <input type="date" value={date} onChange={e=>setDate(e.target.value)} style={{background:'transparent',color:C.white,border:'none',outline:'none',fontFamily:ff,fontSize:14,fontWeight:600,cursor:'pointer'}}/>
+        </div>
+        <SRow title="איפוס כל הסימונים של היום" sub={`כל התאים של ${wd(date)} יחזרו ל"עוד לא" · נבקש אישור`} onClick={()=>setClearAsk(true)} danger last/>
+      </SGroup>
+
+      <button onClick={()=>{setAdmin(false);setShowPanel(false)}} style={{width:'100%',minHeight:50,background:'transparent',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:14,fontSize:15,fontWeight:800,cursor:'pointer',fontFamily:ff,marginTop:4}}>יציאה ממצב ניהול</button>
+    </div>
+  )
+
+  return(
+    <div dir="rtl" style={{minHeight:'100vh',background:C.bg,fontFamily:ff,color:C.white,overflowX:'hidden'}}>
+      {screen==='settings'&&admin?settingsView:<>
+      <div style={wrap}>
+        <header style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:12}}>
+          <div style={{minWidth:0}}>
+            <h1 style={{fontFamily:df,fontWeight:900,fontSize:26,lineHeight:1.1,color:C.white,margin:0}}>לוח היעדים</h1>
+            <div style={{color:C.gold,fontSize:13,fontWeight:700,marginTop:2,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{meta.name}</div>
+          </div>
+          <div style={{display:'flex',gap:8}}>
+            {board&&!loading&&<button aria-label="שיתוף וצילום" onClick={()=>setShotMenu(true)} style={iconBtn}><Ic n="share" s={20}/></button>}
+            <button aria-label={admin?'הגדרות':'עוד'} onClick={()=>admin?setScreen('settings'):setGearOpen(true)} style={iconBtn}><Ic n="gear" s={20}/></button>
           </div>
         </header>
 
-        <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap',marginBottom:14}}>
-          {!admin&&<button onClick={()=>setHelpOpen(true)} title="הוראות שימוש" style={{display:'flex',alignItems:'center',gap:6,background:C.panel,color:C.goldSoft,border:`1px solid ${C.line}`,borderRadius:12,padding:'10px 13px',fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:ff}}>
-            <span>{'\u2139\ufe0f'}</span><span>{'\u05d4\u05d5\u05e8\u05d0\u05d5\u05ea'}</span>
-          </button>}
-          <button onClick={shareLink} title="שלח קישור לבנקאים בוואטסאפ" style={{display:'flex',alignItems:'center',gap:6,background:C.panel,color:'#7FCF9A',border:'1px solid #2E5E43',borderRadius:12,padding:'10px 13px',fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:ff}}>
-            <span>{'📲'}</span><span>{'קישור לצוות'}</span>
-          </button>
-          <button onClick={()=>admin?setShowPanel(s=>!s):setCodeOpen(true)} style={{display:'flex',alignItems:'center',gap:8,background:admin?C.gold:C.panel,color:admin?C.panel2:C.goldSoft,border:`1px solid ${admin?C.gold:C.line}`,borderRadius:12,padding:'10px 15px',fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:ff}}>
-            <span>{admin?'\u2699\ufe0f':'\ud83d\udd12'}</span><span>{admin?'\u05e0\u05d9\u05d4\u05d5\u05dc':'\u05d0\u05d3\u05de\u05d9\u05df'}</span>
-          </button>
-          {admin&&<button onClick={()=>{setAdmin(false);setShowPanel(false)}} title="\u05d9\u05e6\u05d9\u05d0\u05d4 \u05de\u05de\u05e6\u05d1 \u05d0\u05d3\u05de\u05d9\u05df" style={{display:'flex',alignItems:'center',gap:6,background:'transparent',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:12,padding:'10px 13px',fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:ff}}>
-            <span>{'\ud83d\udd13'}</span><span>{'\u05d9\u05e6\u05d9\u05d0\u05d4'}</span>
-          </button>}
-          {saveErr&&<div style={{background:'#3A1A1A',border:'1px solid #7A3A34',color:'#F0C4BE',borderRadius:10,padding:'8px 12px',fontSize:12}}>{'שגיאת שמירה ⚠️'}</div>}
-        </div>
-
-        <div style={{display:'flex',flexWrap:'wrap',gap:8,marginBottom:14}}>
-          <button onClick={()=>setTab('board')} style={{flex:'1 1 auto',minWidth:104,background:tab==='board'?C.gold:C.panel,color:tab==='board'?C.panel2:C.goldSoft,border:`1px solid ${tab==='board'?C.gold:C.line}`,borderRadius:12,padding:'11px 8px',fontWeight:800,fontSize:13.5,cursor:'pointer',fontFamily:ff}}>{'🎯 לוח יעדים'}</button>
-          <button onClick={()=>setTab('report')} style={{flex:'1 1 auto',minWidth:104,background:tab==='report'?C.gold:C.panel,color:tab==='report'?C.panel2:C.goldSoft,border:`1px solid ${tab==='report'?C.gold:C.line}`,borderRadius:12,padding:'11px 8px',fontWeight:800,fontSize:13.5,cursor:'pointer',fontFamily:ff}}>{'📊 דיווח ביצועים'}</button>
-          <button onClick={()=>setTab('sched')} style={{flex:'1 1 auto',minWidth:104,background:tab==='sched'?C.gold:C.panel,color:tab==='sched'?C.panel2:C.goldSoft,border:`1px solid ${tab==='sched'?C.gold:C.line}`,borderRadius:12,padding:'11px 8px',fontWeight:800,fontSize:13.5,cursor:'pointer',fontFamily:ff}}>{'🪑 עמדה סגורה'}</button>
-          <button onClick={()=>setTab('quota')} style={{flex:'1 1 auto',minWidth:104,background:tab==='quota'?C.gold:C.panel,color:tab==='quota'?C.panel2:C.goldSoft,border:`1px solid ${tab==='quota'?C.gold:C.line}`,borderRadius:12,padding:'11px 8px',fontWeight:800,fontSize:13.5,cursor:'pointer',fontFamily:ff}}>{'🎯 יעדי גיוס'}</button>
-        </div>
-
-
-
-
-        {board&&!loading&&past&&<div style={{background:locked?C.panel:'#2A2113',border:`1px solid ${locked?C.line:C.gold}`,color:locked?C.sub:C.gold,borderRadius:12,padding:'10px 14px',marginBottom:12,fontSize:13,fontWeight:600,textAlign:'center'}}>{locked?'🔒 יום עבר · לצפייה בלבד. להזזת סימונים היכנס לאדמין.':'✏️ מצב אדמין · עריכת יום עבר מאופשרת.'}</div>}
-
-        {loading?<div style={{textAlign:'center',padding:60,color:C.sub}}>{'טוען…'}</div>:!board?
-          <div style={{background:C.board,borderRadius:18,color:C.ink,padding:48,textAlign:'center'}}><div style={{fontSize:44,marginBottom:10}}>{'🗓️'}</div><div style={{fontWeight:700,fontSize:17}}>{'אין לוח לתאריך זה'}</div><div style={{color:C.sub,fontSize:14,marginTop:6}}>{'תאריך עבר שלא הוגדר בו לוח.'}</div></div>:
-          <div ref={boardRef}>{tab==='board'?<Bo board={board} admin={admin} locked={locked} pool={pool} celebrate={celebrate} onToggle={tc} onRenameTarget={rnt} onRemoveTarget={rt} onRemoveRow={rr} onSetRowName={srn} onAddTarget={at} onAddRow={ar}/>:tab==='report'?<Rep C={C} board={board} locked={locked} admin={admin} meta={meta} onChange={repChange} onSave={repSave} onWeekly={openWeekly} onAddCol={repAddCol} onRenameCol={repRenameCol} onRemoveCol={repRemoveCol} onToggleLock={repToggleLock}/>:tab==='sched'?<Sched C={C} board={board} locked={locked} onMode={schMode} onAssign={schAssign} onAddSlot={schAdd} onRemoveSlot={schRemove} onTimeChange={schTimeChange} onTimeSave={schTimeSave} onReset={schReset}/>:<Quota C={C} board={board} pool={pool} admin={admin} data={qData} loading={qLoading} y={qy} q={qq} tick={qTick} onShift={dv=>{const n=qShift(qy,qq,dv);setQy(n.y);setQq(n.q)}} onChange={qChange} onSave={qSave} onAddName={qAddName} onRemoveName={qRemoveName}/>}</div>
-        }
-
-        {tab==='board'&&<div style={{display:'flex',justifyContent:'center',gap:20,marginTop:18,color:C.sub,fontSize:12}}>
-          {!locked&&<><span>{'❌ לחץ לסימון'}</span><span>{'✅ לחץ לביטול'}</span></>}
-          {admin&&<span style={{color:C.goldSoft}}>{'✏️ לחץ על שם יעד לעריכה'}</span>}
+        {tab!=='quota'&&<div style={{display:'flex',alignItems:'center',gap:6,background:C.panel,border:`1px solid ${C.line}`,borderRadius:14,padding:4,marginBottom:12}}>
+          <button aria-label="יום קודם" onClick={()=>shiftDay(-1)} style={arrowBtn}><Ic n="chevR" s={20} w={2.2}/></button>
+          <label style={{flex:1,position:'relative',textAlign:'center',fontWeight:700,fontSize:15,cursor:'pointer',padding:'9px 0',minWidth:0}}>
+            {hd(date)}
+            <input type="date" value={date} onChange={e=>e.target.value&&setDate(e.target.value)} aria-label="בחירת תאריך" style={{position:'absolute',inset:0,opacity:0,width:'100%',height:'100%',cursor:'pointer',border:'none'}}/>
+          </label>
+          {isToday?<span style={pill}>היום</span>:<button onClick={()=>setDate(today)} style={{...pill,cursor:'pointer'}}>להיום</button>}
+          <button aria-label="יום הבא" onClick={()=>shiftDay(1)} style={arrowBtn}><Ic n="chevL" s={20} w={2.2}/></button>
         </div>}
 
-        {board&&!loading&&<div style={{display:'flex',gap:10,justifyContent:'center',marginTop:16,flexWrap:'wrap'}}>
-          <button onClick={()=>setShotMenu(true)} style={{display:'flex',alignItems:'center',gap:8,background:C.panel,color:C.goldSoft,border:`1px solid ${C.line}`,borderRadius:12,padding:'11px 18px',fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:ff}}>{'📸 צילום מסך'}</button>
-          <button onClick={openSummary} style={{display:'flex',alignItems:'center',gap:8,background:C.panel,color:C.goldSoft,border:`1px solid ${C.line}`,borderRadius:12,padding:'11px 18px',fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:ff}}>{'📋 סיכום יום'}</button>
+        {admin&&<div style={{display:'flex',alignItems:'center',gap:8,background:'#2A2113',border:`1px solid ${C.gold}`,borderRadius:12,padding:'6px 8px 6px 12px',marginBottom:12}}>
+          <span style={{flex:1,color:C.gold,fontSize:13,fontWeight:700}}>מצב ניהול · אפשר לערוך</span>
+          <button onClick={()=>setScreen('settings')} style={{minHeight:36,background:C.gold,color:C.panel2,border:'none',borderRadius:9,padding:'0 12px',fontWeight:800,fontSize:13,cursor:'pointer',fontFamily:ff}}>הגדרות</button>
+          <button onClick={()=>{setAdmin(false);setShowPanel(false)}} style={{minHeight:36,background:'transparent',color:C.gold,border:`1px solid ${C.gold}`,borderRadius:9,padding:'0 12px',fontWeight:700,fontSize:13,cursor:'pointer',fontFamily:ff}}>יציאה</button>
         </div>}
 
-        {shotMenu&&<Ov onClose={()=>setShotMenu(false)}>
-          <div style={{fontFamily:df,fontSize:20,fontWeight:800,marginBottom:4}}>{'📸 מה לצלם?'}</div>
-          <div style={{color:C.sub,fontSize:12,marginBottom:16}}>{'בחר איזה מסך לצלם ולשתף.'}</div>
-          <div style={{display:'flex',flexDirection:'column',gap:10}}>
-            <button onClick={()=>{setShotMenu(false);shot()}} style={{display:'flex',alignItems:'center',justifyContent:'center',gap:8,background:C.gold,color:C.panel2,border:'none',borderRadius:12,padding:14,fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff}}>{'🎯 לוח היעדים (היום)'}</button>
-            <button onClick={()=>{setShotMenu(false);weekShot()}} style={{display:'flex',alignItems:'center',justifyContent:'center',gap:8,background:'#12243a',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:12,padding:14,fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff}}>{'📈 דיווח שבועי מצטבר'}</button>
-            <button onClick={()=>{setShotMenu(false);schedShot()}} style={{display:'flex',alignItems:'center',justifyContent:'center',gap:8,background:'#12243a',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:12,padding:14,fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff}}>{'🪑 לו״ז עמדה סגורה'}</button>
-            <button onClick={openRange} style={{display:'flex',alignItems:'center',justifyContent:'center',gap:8,background:'#12243a',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:12,padding:14,fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff}}>{'📅 דיווח מתאריך לתאריך'}</button>
-            <button onClick={()=>{setShotMenu(false);quotaShot()}} style={{display:'flex',alignItems:'center',justifyContent:'center',gap:8,background:'#12243a',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:12,padding:14,fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff}}>{'🎯 יעדי גיוס (רבעוני)'}</button>
+        {saveErr&&<div role="alert" style={{background:'#3A1A1A',border:'1px solid #7A3A34',color:'#F0C4BE',borderRadius:10,padding:'9px 12px',fontSize:13,marginBottom:12}}>שגיאת שמירה. בדקו חיבור לאינטרנט ונסו שוב.</div>}
+
+        {tab!=='quota'&&board&&!loading&&past&&<div style={{background:locked?C.panel:'#2A2113',border:`1px solid ${locked?C.line:C.gold}`,color:locked?MUTED:C.gold,borderRadius:12,padding:'9px 12px',marginBottom:12,fontSize:13,fontWeight:600,textAlign:'center'}}>{locked?'יום שעבר · לצפייה בלבד':'יום שעבר · במצב ניהול אפשר לתקן'}</div>}
+
+        {tab==='board'&&board&&!loading&&<div style={{display:'flex',alignItems:'center',gap:16,background:C.panel,border:`1px solid ${C.line}`,borderRadius:18,padding:'14px 16px',marginBottom:12}}>
+          <div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:4,flexShrink:0}}>
+            <div style={{position:'relative',width:84,height:84}}>
+              <svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true" style={{transform:'rotate(-90deg)'}}><circle cx="42" cy="42" r="34" fill="none" stroke={C.line} strokeWidth="9"/><circle cx="42" cy="42" r="34" fill="none" stroke={C.gold} strokeWidth="9" strokeLinecap="round" strokeDasharray={ringC} strokeDashoffset={ringC*(1-(st?st.pct:0)/100)} style={{transition:'stroke-dashoffset .5s'}}/></svg>
+              <div style={{position:'absolute',inset:0,display:'flex',alignItems:'center',justifyContent:'center',fontSize:22,fontWeight:800}}>{st?st.pct:0}%</div>
+            </div>
+            <div style={{fontSize:12,color:C.goldSoft,fontWeight:700}}>{st&&st.fl?`בינגו: ${st.fl}`:'עוד אין בינגו'}</div>
           </div>
-        </Ov>}
-
-        {capQ&&capQData&&<div ref={capQRef} aria-hidden dir="rtl" style={{position:'absolute',left:-99999,top:0,width:'fit-content',background:'#0E1B2E',padding:22,boxSizing:'border-box'}}>
-          <div style={{color:C.gold,fontFamily:df,fontWeight:800,fontSize:23,marginBottom:4,textAlign:'right'}}>{'🎯 יעדי גיוס'}</div>
-          <div style={{color:C.goldSoft,fontSize:14,marginBottom:14,textAlign:'right'}}>{`${meta.name} · ${capQData.label}`}</div>
-          <CapQuota C={C} data={capQData}/>
-        </div>}
-
-        {rangeOpen&&<Ov onClose={()=>setRangeOpen(false)}>
-          <div style={{fontFamily:df,fontSize:20,fontWeight:800,marginBottom:4}}>{'📅 דיווח לפי טווח תאריכים'}</div>
-          <div style={{color:C.sub,fontSize:12,marginBottom:16}}>{'סיכום מצטבר של אשראי וגיוסים בין שני התאריכים (כולל).'}</div>
-          <div style={{display:'flex',gap:10,marginBottom:16}}>
-            <label style={{flex:1,display:'flex',flexDirection:'column',gap:6}}>
-              <span style={{color:C.goldSoft,fontSize:12,fontWeight:700}}>{'מתאריך'}</span>
-              <input type="date" value={rangeFrom} max={rangeTo||undefined} onChange={e=>setRangeFrom(e.target.value)} style={{background:C.panel2,color:C.white,border:`1px solid ${C.line}`,borderRadius:10,padding:'11px 10px',fontFamily:ff,fontSize:14,fontWeight:700,outline:'none'}}/>
-            </label>
-            <label style={{flex:1,display:'flex',flexDirection:'column',gap:6}}>
-              <span style={{color:C.goldSoft,fontSize:12,fontWeight:700}}>{'עד תאריך'}</span>
-              <input type="date" value={rangeTo} min={rangeFrom||undefined} onChange={e=>setRangeTo(e.target.value)} style={{background:C.panel2,color:C.white,border:`1px solid ${C.line}`,borderRadius:10,padding:'11px 10px',fontFamily:ff,fontSize:14,fontWeight:700,outline:'none'}}/>
-            </label>
+          <div style={{flex:1,minWidth:0,display:'flex',flexDirection:'column',gap:6}}>
+            <Kpi label="יעדים שבוצעו" value={`${st?st.dn:0} מתוך ${st?st.tot:0}`}/>
+            <Kpi label="אשראי היום" value={kpi.cr.toLocaleString('en-US')} unit="א׳"/>
+            <Kpi label="גיוסים היום" value={kpi.rc} last/>
           </div>
-          <button onClick={rangeShot} disabled={!rangeFrom||!rangeTo} style={{width:'100%',background:rangeFrom&&rangeTo?C.gold:C.panel2,color:rangeFrom&&rangeTo?C.panel2:C.sub,border:'none',borderRadius:12,padding:13,fontWeight:800,fontSize:15,cursor:rangeFrom&&rangeTo?'pointer':'default',fontFamily:ff}}>{'📸 צלם דיווח'}</button>
-          <button onClick={()=>{setRangeOpen(false);setShotMenu(true)}} style={{width:'100%',marginTop:10,background:'transparent',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:12,padding:11,fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:ff}}>{'← חזרה'}</button>
-        </Ov>}
-
-        {capturing&&board&&<div ref={capRef} aria-hidden style={{position:'absolute',left:-99999,top:0,width:'fit-content',background:'#0E1B2E',padding:22,boxSizing:'border-box'}}>
-          <div style={{color:C.gold,fontFamily:df,fontWeight:800,fontSize:23,marginBottom:14,textAlign:'right',direction:'rtl'}}>{`🎯 לוח יעדים · ${hd(date)}`}</div>
-          <Cap C={C} board={board} repCols={(meta&&meta.repCols)||[]}/>
         </div>}
 
-        {capW&&capWeekData&&<div ref={capWRef} aria-hidden dir="rtl" style={{position:'absolute',left:-99999,top:0,width:'fit-content',background:'#0E1B2E',padding:22,boxSizing:'border-box'}}>
-          <div style={{color:C.gold,fontFamily:df,fontWeight:800,fontSize:23,marginBottom:4,textAlign:'right'}}>{capWeekData.headline}</div>
-          <div style={{color:C.goldSoft,fontSize:14,marginBottom:14,textAlign:'right'}}>{capWeekData.subline}</div>
-          <CapWeek C={C} data={capWeekData}/>
-        </div>}
-
-        {capS&&board&&<div ref={capSRef} aria-hidden dir="rtl" style={{position:'absolute',left:-99999,top:0,width:'fit-content',background:'#0E1B2E',padding:22,boxSizing:'border-box'}}>
-          <div style={{color:C.gold,fontFamily:df,fontWeight:800,fontSize:23,marginBottom:4,textAlign:'right'}}>{`🪑 לו״ז עמדה סגורה`}</div>
-          <div style={{color:C.goldSoft,fontSize:14,marginBottom:14,textAlign:'right'}}>{`${meta.name} · ${hd(date)}`}</div>
-          <CapSched C={C} board={board}/>
-        </div>}
+        {tab==='quota'?<Quota board={board} pool={pool} admin={admin} data={qData} loading={qLoading} y={qy} q={qq} tick={qTick} onShift={dv=>{const n=qShift(qy,qq,dv);setQy(n.y);setQq(n.q)}} onChange={qChange} onSave={qSave} onAddName={qAddName} onRemoveName={qRemoveName}/>
+        :loading?<div style={{textAlign:'center',padding:60,color:MUTED}}>טוען…</div>
+        :!board?<div style={{background:C.board,borderRadius:18,color:C.ink,padding:40,textAlign:'center'}}><div style={{fontWeight:800,fontSize:17}}>אין לוח לתאריך הזה</div><div style={{color:SUB,fontSize:14,marginTop:6}}>זה יום שעבר ולא נפתח בו לוח.</div><button onClick={()=>setDate(today)} style={{marginTop:14,minHeight:44,background:C.ink,color:C.board,border:'none',borderRadius:10,padding:'0 18px',fontWeight:800,fontSize:14,cursor:'pointer',fontFamily:ff}}>חזרה להיום</button></div>
+        :<div ref={boardRef}>{tab==='board'?<Bo board={board} admin={admin} locked={locked} pool={pool} celebrate={celebrate} onToggle={tc} onRenameTarget={rnt} onRemoveTarget={rt} onRemoveRow={rr} onSetRowName={srn} onAddTarget={at} onAddRow={ar}/>
+          :tab==='report'?<Rep board={board} locked={locked} admin={admin} meta={meta} onChange={repChange} onSave={repSave} onWeekly={openWeekly} onAddCol={repAddCol} onRenameCol={repRenameCol} onRemoveCol={repRemoveCol}/>
+          :<Sched board={board} locked={locked} onMode={schMode} onAssign={schAssign} onAddSlot={schAdd} onRemoveSlot={schRemove} onTimeChange={schTimeChange} onTimeSave={schTimeSave} onReset={schReset}/>}</div>}
       </div>
 
-      {helpOpen&&<Ov onClose={()=>setHelpOpen(false)}>
-        <div style={{fontFamily:df,fontSize:20,fontWeight:800,marginBottom:14}}>{'\u2139\ufe0f \u05d4\u05d5\u05e8\u05d0\u05d5\u05ea \u05e9\u05d9\u05de\u05d5\u05e9'}</div>
-        <div style={{display:'flex',flexDirection:'column',gap:11,fontSize:14,lineHeight:1.6}}>
-          <div>{'\u2705 \u05dc\u05d7\u05e6\u05d5 \u05e2\u05dc \u05ea\u05d0 \u05db\u05d3\u05d9 \u05dc\u05e1\u05de\u05df \u05e9\u05d4\u05d9\u05e2\u05d3 \u05d1\u05d5\u05e6\u05e2. \u05dc\u05d7\u05d9\u05e6\u05d4 \u05e0\u05d5\u05e1\u05e4\u05ea \u05de\u05d1\u05d8\u05dc\u05ea.'}</div>
-          <div>{'\ud83d\udd04 \u05db\u05dc \u05e9\u05d9\u05e0\u05d5\u05d9 \u05e0\u05e9\u05de\u05e8 \u05d5\u05de\u05e1\u05ea\u05e0\u05db\u05e8\u05df \u05de\u05d9\u05d3 \u05dc\u05db\u05dc \u05d4\u05de\u05db\u05e9\u05d9\u05e8\u05d9\u05dd \u2014 \u05d0\u05d9\u05df \u05e6\u05d5\u05e8\u05da \u05dc\u05e9\u05de\u05d5\u05e8.'}</div>
-          <div>{'\ud83c\udfc6 \u05d4\u05e9\u05dc\u05de\u05ea \u05e9\u05d5\u05e8\u05d4 \u05de\u05dc\u05d0\u05d4 = \u05d1\u05d9\u05e0\u05d2\u05d5! \ud83c\udf89'}</div>
-          <div>{'\ud83d\udcc5 \u05db\u05dc \u05d1\u05d5\u05e7\u05e8 \u05e0\u05e4\u05ea\u05d7 \u05dc\u05d5\u05d7 \u05d7\u05d3\u05e9 \u05d0\u05d5\u05d8\u05d5\u05de\u05d8\u05d9\u05ea. \u05d9\u05de\u05d9 \u05e2\u05d1\u05e8 \u05e0\u05e9\u05de\u05e8\u05d9\u05dd \u05dc\u05e6\u05e4\u05d9\u05d9\u05d4 \u05d1\u05dc\u05d1\u05d3.'}</div>
-          <div>{'\ud83d\udcc5 \u05de\u05e2\u05d1\u05e8 \u05d1\u05d9\u05df \u05d9\u05de\u05d9\u05dd \u2014 \u05d3\u05e8\u05da \u05d1\u05d5\u05e8\u05e8 \u05d4\u05ea\u05d0\u05e8\u05d9\u05da \u05dc\u05de\u05e2\u05dc\u05d4.'}</div>
-          <div>{'\ud83d\udcf8 \u05e6\u05d9\u05dc\u05d5\u05dd \u05de\u05e1\u05da \u2014 \u05e9\u05d5\u05de\u05e8 \u05d0\u05d5 \u05de\u05e9\u05ea\u05e3 \u05ea\u05de\u05d5\u05e0\u05d4 \u05e9\u05dc \u05d4\u05dc\u05d5\u05d7.'}</div>
-          <div>{'\ud83d\udccb \u05e1\u05d9\u05db\u05d5\u05dd \u05d9\u05d5\u05dd \u2014 \u05d9\u05d5\u05e6\u05e8 \u05d8\u05e7\u05e1\u05d8 \u05e1\u05d9\u05db\u05d5\u05dd \u05dc\u05e9\u05dc\u05d9\u05d7\u05d4 \u05dc\u05e7\u05d1\u05d5\u05e6\u05d4.'}</div>
+      <nav aria-label="לשוניות" style={{position:'fixed',left:0,right:0,bottom:0,zIndex:30,background:'#0B1626',borderTop:`1px solid ${C.line}`,paddingBottom:'env(safe-area-inset-bottom)'}}>
+        <div style={{maxWidth:520,margin:'0 auto',display:'grid',gridTemplateColumns:'repeat(4,minmax(0,1fr))',height:66}}>
+          {TABS.map(([id,ic,l])=><button key={id} onClick={()=>{setTab(id);window.scrollTo(0,0)}} aria-current={tab===id?'page':undefined} style={{background:'transparent',border:'none',color:tab===id?C.gold:MUTED,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:3,fontSize:12,fontWeight:tab===id?800:700,fontFamily:ff,cursor:'pointer'}}><Ic n={ic} s={23}/>{l}</button>)}
         </div>
-        <button onClick={()=>setHelpOpen(false)} style={{width:'100%',marginTop:18,background:C.gold,color:C.panel2,border:'none',borderRadius:12,padding:12,fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff}}>{'\u05d4\u05d1\u05e0\u05ea\u05d9'}</button>
+      </nav>
+      </>}
+
+      {gearOpen&&<Ov onClose={()=>setGearOpen(false)}>
+        <div style={{fontFamily:df,fontSize:20,fontWeight:800,marginBottom:14}}>עוד</div>
+        <div style={{display:'flex',flexDirection:'column',gap:10}}>
+          <SheetBtn icon="help" label="הוראות שימוש" onClick={()=>{setGearOpen(false);setHelpOpen(true)}}/>
+          <SheetBtn icon="play" label="סרטון הדרכה" onClick={()=>{setGearOpen(false);setVidOpen(true)}}/>
+          <SheetBtn icon="lock" label="כניסת מנהל" primary onClick={()=>{setGearOpen(false);setCodeOpen(true)}}/>
+        </div>
+      </Ov>}
+
+      {shotMenu&&<Ov onClose={()=>setShotMenu(false)}>
+        <div style={{fontFamily:df,fontSize:20,fontWeight:800,marginBottom:4}}>שיתוף</div>
+        <div style={{color:MUTED,fontSize:13,marginBottom:14}}>תמונה או טקסט, מוכנים לוואטסאפ.</div>
+        <div style={{display:'flex',flexDirection:'column',gap:9}}>
+          <SheetBtn icon="grid" label="צילום הלוח של היום" primary onClick={()=>{setShotMenu(false);shot()}}/>
+          <SheetBtn icon="doc" label="סיכום יום בטקסט" onClick={()=>{setShotMenu(false);openSummary()}}/>
+          <SheetBtn icon="trend" label="דיווח שבועי מצטבר" onClick={()=>{setShotMenu(false);weekShot()}}/>
+          <SheetBtn icon="cal" label="דיווח מתאריך עד תאריך" onClick={openRange}/>
+          <SheetBtn icon="clock" label="לו״ז עמדה סגורה" onClick={()=>{setShotMenu(false);schedShot()}}/>
+          <SheetBtn icon="target" label="יעדי גיוס לרבעון" onClick={()=>{setShotMenu(false);quotaShot()}}/>
+          <SheetBtn icon="link" label="קישור ללוח לצוות" onClick={()=>{setShotMenu(false);shareLink()}}/>
+        </div>
+      </Ov>}
+
+      {clearAsk&&<Ov onClose={()=>setClearAsk(false)}>
+        <div style={{fontFamily:df,fontSize:20,fontWeight:800,marginBottom:8}}>לאפס את כל הסימונים?</div>
+        <div style={{color:MUTED,fontSize:14,lineHeight:1.6,marginBottom:16}}>כל התאים של {hd(date)} יחזרו ל"עוד לא". הבנקאים והיעדים נשארים. אי אפשר לבטל את זה.</div>
+        <div style={{display:'flex',gap:8}}>
+          <button onClick={()=>{cd();setClearAsk(false)}} style={{flex:1,minHeight:48,background:'#B4453C',color:'#fff',border:'none',borderRadius:12,fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff}}>כן, לאפס</button>
+          <button onClick={()=>setClearAsk(false)} style={{flex:1,minHeight:48,background:'transparent',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:12,fontWeight:700,fontSize:15,cursor:'pointer',fontFamily:ff}}>ביטול</button>
+        </div>
+      </Ov>}
+
+      {vidOpen&&<div onClick={()=>setVidOpen(false)} style={{position:'fixed',inset:0,background:'rgba(0,0,0,.88)',display:'flex',alignItems:'center',justifyContent:'center',padding:16,zIndex:60}}>
+        <div dir="rtl" onClick={e=>e.stopPropagation()} style={{width:'100%',maxWidth:440,display:'flex',flexDirection:'column',gap:12}}>
+          <video src="/tutorial.mp4" controls playsInline autoPlay style={{width:'100%',maxHeight:'76vh',borderRadius:14,background:'#000',border:`1px solid ${C.line}`}}/>
+          <button onClick={()=>setVidOpen(false)} style={{minHeight:46,background:C.gold,color:C.panel2,border:'none',borderRadius:12,fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff}}>סגירה</button>
+        </div>
+      </div>}
+
+      {capQ&&capQData&&<div ref={capQRef} aria-hidden dir="rtl" style={{position:'absolute',left:-99999,top:0,width:'fit-content',background:'#0E1B2E',padding:22,boxSizing:'border-box'}}>
+        <div style={{color:C.gold,fontFamily:df,fontWeight:800,fontSize:23,marginBottom:4,textAlign:'right'}}>{'🎯 יעדי גיוס'}</div>
+        <div style={{color:C.goldSoft,fontSize:14,marginBottom:14,textAlign:'right'}}>{`${meta.name} · ${capQData.label}`}</div>
+        <CapQuota C={C} data={capQData}/>
+      </div>}
+
+      {rangeOpen&&<Ov onClose={()=>setRangeOpen(false)}>
+        <div style={{fontFamily:df,fontSize:20,fontWeight:800,marginBottom:4}}>דיווח לפי טווח תאריכים</div>
+        <div style={{color:MUTED,fontSize:13,marginBottom:16}}>סיכום מצטבר של אשראי וגיוסים בין שני התאריכים (כולל).</div>
+        <div style={{display:'flex',gap:10,marginBottom:16}}>
+          <label style={{flex:1,display:'flex',flexDirection:'column',gap:6}}>
+            <span style={{color:C.goldSoft,fontSize:12,fontWeight:700}}>מתאריך</span>
+            <input type="date" value={rangeFrom} max={rangeTo||undefined} onChange={e=>setRangeFrom(e.target.value)} style={{background:C.panel2,color:C.white,border:`1px solid ${C.line}`,borderRadius:10,padding:'11px 10px',fontFamily:ff,fontSize:14,fontWeight:700,outline:'none'}}/>
+          </label>
+          <label style={{flex:1,display:'flex',flexDirection:'column',gap:6}}>
+            <span style={{color:C.goldSoft,fontSize:12,fontWeight:700}}>עד תאריך</span>
+            <input type="date" value={rangeTo} min={rangeFrom||undefined} onChange={e=>setRangeTo(e.target.value)} style={{background:C.panel2,color:C.white,border:`1px solid ${C.line}`,borderRadius:10,padding:'11px 10px',fontFamily:ff,fontSize:14,fontWeight:700,outline:'none'}}/>
+          </label>
+        </div>
+        <button onClick={rangeShot} disabled={!rangeFrom||!rangeTo} style={{width:'100%',minHeight:48,background:rangeFrom&&rangeTo?C.gold:C.panel2,color:rangeFrom&&rangeTo?C.panel2:C.sub,border:'none',borderRadius:12,fontWeight:800,fontSize:15,cursor:rangeFrom&&rangeTo?'pointer':'default',fontFamily:ff}}>צילום הדיווח</button>
+        <button onClick={()=>{setRangeOpen(false);setShotMenu(true)}} style={{width:'100%',marginTop:10,minHeight:44,background:'transparent',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:12,fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:ff}}>חזרה</button>
+      </Ov>}
+
+      {capturing&&board&&<div ref={capRef} aria-hidden style={{position:'absolute',left:-99999,top:0,width:'fit-content',background:'#0E1B2E',padding:22,boxSizing:'border-box'}}>
+        <div style={{color:C.gold,fontFamily:df,fontWeight:800,fontSize:23,marginBottom:14,textAlign:'right',direction:'rtl'}}>{`🎯 לוח יעדים · ${hd(date)}`}</div>
+        <Cap C={C} board={board} repCols={(meta&&meta.repCols)||[]}/>
+      </div>}
+
+      {capW&&capWeekData&&<div ref={capWRef} aria-hidden dir="rtl" style={{position:'absolute',left:-99999,top:0,width:'fit-content',background:'#0E1B2E',padding:22,boxSizing:'border-box'}}>
+        <div style={{color:C.gold,fontFamily:df,fontWeight:800,fontSize:23,marginBottom:4,textAlign:'right'}}>{capWeekData.headline}</div>
+        <div style={{color:C.goldSoft,fontSize:14,marginBottom:14,textAlign:'right'}}>{capWeekData.subline}</div>
+        <CapWeek C={C} data={capWeekData}/>
+      </div>}
+
+      {capS&&board&&<div ref={capSRef} aria-hidden dir="rtl" style={{position:'absolute',left:-99999,top:0,width:'fit-content',background:'#0E1B2E',padding:22,boxSizing:'border-box'}}>
+        <div style={{color:C.gold,fontFamily:df,fontWeight:800,fontSize:23,marginBottom:4,textAlign:'right'}}>{`🪑 לו״ז עמדה סגורה`}</div>
+        <div style={{color:C.goldSoft,fontSize:14,marginBottom:14,textAlign:'right'}}>{`${meta.name} · ${hd(date)}`}</div>
+        <CapSched C={C} board={board}/>
+      </div>}
+
+      {helpOpen&&<Ov onClose={()=>setHelpOpen(false)}>
+        <div style={{fontFamily:df,fontSize:20,fontWeight:800,marginBottom:14}}>הוראות שימוש</div>
+        <div style={{display:'flex',flexDirection:'column',gap:10,fontSize:14,lineHeight:1.6}}>
+          <div>• לוחצים על ריבוע כדי לסמן שהיעד בוצע. לחיצה נוספת מבטלת.</div>
+          <div>• הכל נשמר לבד ומתעדכן אצל כל הצוות מיד.</div>
+          <div>• כל היעדים של בנקאי בוצעו? בינגו!</div>
+          <div>• החצים למעלה עוברים בין ימים. לחיצה על התאריך פותחת לוח שנה.</div>
+          <div>• בסרגל למטה: היום, דיווח ביצועים, עמדה סגורה ויעדי רבעון.</div>
+          <div>• כפתור השיתוף למעלה: צילום של הלוח או סיכום בטקסט לוואטסאפ.</div>
+        </div>
+        <button onClick={()=>setHelpOpen(false)} style={{width:'100%',marginTop:18,minHeight:46,background:C.gold,color:C.panel2,border:'none',borderRadius:12,fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff}}>הבנתי</button>
       </Ov>}
 
       {codeOpen&&(<Ov onClose={()=>{setCodeOpen(false);setCode('');setCodeErr(false);setRecMode(false);setRecErr('')}}>
         {!recMode?<>
-        <div style={{fontFamily:df,fontSize:21,fontWeight:800,marginBottom:8}}>{'כניסת אדמין 🔐'}</div>
-        <div style={{color:C.sub,fontSize:13,marginBottom:16}}>{'הזן קוד כדי לפתוח את לשונית הניהול.'}</div>
-        <input autoFocus type="password" inputMode="numeric" value={code} onChange={e=>{setCode(e.target.value);setCodeErr(false)}} onKeyDown={e=>e.key==='Enter'&&tu()} placeholder="● ● ● ●" style={{width:'100%',boxSizing:'border-box',background:C.panel2,color:C.white,border:`2px solid ${codeErr?C.pend:C.line}`,borderRadius:12,padding:'14px',fontSize:22,textAlign:'center',letterSpacing:10,outline:'none',fontFamily:ff}}/>
-        {codeErr&&<div style={{color:C.pend,fontSize:13,marginTop:8,textAlign:'center'}}>{'קוד שגוי.'}</div>}
-        <button onClick={tu} style={{width:'100%',marginTop:16,background:C.gold,color:C.panel2,border:'none',borderRadius:12,padding:'13px',fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff}}>{'כניסה'}</button>
-        <div onClick={()=>{setRecMode(true);setCodeErr(false)}} style={{color:C.goldSoft,fontSize:13,textAlign:'center',marginTop:14,cursor:'pointer',textDecoration:'underline'}}>{'שכחתי את הקוד'}</div>
+        <div style={{fontFamily:df,fontSize:21,fontWeight:800,marginBottom:8}}>כניסת מנהל</div>
+        <div style={{color:MUTED,fontSize:13,marginBottom:16}}>הזינו את קוד המנהל כדי לפתוח את מסך הניהול.</div>
+        <input autoFocus type="password" inputMode="numeric" value={code} onChange={e=>{setCode(e.target.value);setCodeErr(false)}} onKeyDown={e=>e.key==='Enter'&&tu()} placeholder="● ● ● ●" aria-label="קוד מנהל" style={{width:'100%',boxSizing:'border-box',background:C.panel2,color:C.white,border:`2px solid ${codeErr?C.pend:C.line}`,borderRadius:12,padding:'14px',fontSize:22,textAlign:'center',letterSpacing:10,outline:'none',fontFamily:ff}}/>
+        {codeErr&&<div style={{color:'#F0C4BE',fontSize:13,marginTop:8,textAlign:'center'}}>קוד שגוי.</div>}
+        <button onClick={tu} style={{width:'100%',marginTop:16,minHeight:48,background:C.gold,color:C.panel2,border:'none',borderRadius:12,fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff}}>כניסה</button>
+        <button onClick={()=>{setRecMode(true);setCodeErr(false)}} style={{display:'block',margin:'12px auto 0',minHeight:40,background:'transparent',border:'none',color:C.goldSoft,fontSize:13,cursor:'pointer',textDecoration:'underline',fontFamily:ff}}>שכחתי את הקוד</button>
         </>:<>
-        <div style={{fontFamily:df,fontSize:21,fontWeight:800,marginBottom:8}}>{'איפוס קוד אדמין 🔑'}</div>
-        <div style={{color:C.sub,fontSize:13,marginBottom:14}}>{'ענה על שאלת השחזור, או הזן קוד שחזור / קוד אדמין-על, ובחר קוד חדש.'}</div>
-        {meta.q?<><div style={{fontSize:14,fontWeight:700,marginBottom:2,textAlign:'right'}}>{meta.q}</div><input value={recAns} onChange={e=>{setRecAns(e.target.value);setRecErr('')}} placeholder="תשובה לשאלת השחזור" style={ri(C,ff)}/></>:<div style={{color:C.sub,fontSize:13,marginBottom:2,textAlign:'right'}}>{'(לא הוגדרה שאלת שחזור לסניף זה)'}</div>}
-        <input value={recCode} onChange={e=>{setRecCode(e.target.value);setRecErr('')}} placeholder="קוד שחזור / קוד אדמין-על" style={ri(C,ff)}/>
-        <input type="password" value={recNew} onChange={e=>{setRecNew(e.target.value);setRecErr('')}} placeholder="קוד אדמין חדש" style={ri(C,ff)}/>
-        {recErr&&<div style={{color:C.pend,fontSize:13,marginTop:8,textAlign:'center'}}>{recErr}</div>}
-        <button onClick={doReset} style={{width:'100%',marginTop:14,background:C.gold,color:C.panel2,border:'none',borderRadius:12,padding:'13px',fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff}}>{'אפס והיכנס'}</button>
-        <div onClick={()=>{setRecMode(false);setRecErr('')}} style={{color:C.goldSoft,fontSize:13,textAlign:'center',marginTop:12,cursor:'pointer',textDecoration:'underline'}}>{'חזרה'}</div>
+        <div style={{fontFamily:df,fontSize:21,fontWeight:800,marginBottom:8}}>איפוס קוד המנהל</div>
+        <div style={{color:MUTED,fontSize:13,marginBottom:14}}>עונים על שאלת השחזור, או מזינים קוד שחזור, ובוחרים קוד חדש.</div>
+        {meta.q?<><div style={{fontSize:14,fontWeight:700,marginBottom:2,textAlign:'right'}}>{meta.q}</div><input value={recAns} onChange={e=>{setRecAns(e.target.value);setRecErr('')}} placeholder="תשובה לשאלת השחזור" style={ri(C,ff)}/></>:<div style={{color:MUTED,fontSize:13,marginBottom:2,textAlign:'right'}}>(לא הוגדרה שאלת שחזור לסניף הזה)</div>}
+        <input value={recCode} onChange={e=>{setRecCode(e.target.value);setRecErr('')}} placeholder="קוד שחזור" style={ri(C,ff)}/>
+        <input type="password" value={recNew} onChange={e=>{setRecNew(e.target.value);setRecErr('')}} placeholder="קוד מנהל חדש" style={ri(C,ff)}/>
+        {recErr&&<div style={{color:'#F0C4BE',fontSize:13,marginTop:8,textAlign:'center'}}>{recErr}</div>}
+        <button onClick={doReset} style={{width:'100%',marginTop:14,minHeight:48,background:C.gold,color:C.panel2,border:'none',borderRadius:12,fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff}}>איפוס וכניסה</button>
+        <button onClick={()=>{setRecMode(false);setRecErr('')}} style={{display:'block',margin:'10px auto 0',minHeight:40,background:'transparent',border:'none',color:C.goldSoft,fontSize:13,cursor:'pointer',textDecoration:'underline',fontFamily:ff}}>חזרה</button>
         </>}
       </Ov>)}
 
-      {admin&&showPanel&&<AP C={C} pool={pool} date={date} copyFrom={copyFrom} setCopyFrom={setCopyFrom} onClose={()=>setShowPanel(false)} onLock={()=>{setAdmin(false);setShowPanel(false)}} onClearDay={cd} onEditPoolName={ep} onCommitPool={cp} onAddPool={pAdd} onRemovePool={pDel} onCopyStructure={csf} display={df}/>}
-
       {sumOpen&&<Ov onClose={()=>setSumOpen(false)}>
-        <div style={{fontFamily:df,fontSize:20,fontWeight:800,marginBottom:6}}>{'📋 סיכום היום'}</div>
-        <div style={{color:C.sub,fontSize:12,marginBottom:12}}>{'אפשר לערוך את הטקסט לפני השיתוף.'}</div>
-        <textarea value={sumText} onChange={e=>setSumText(e.target.value)} style={{width:'100%',height:250,background:C.panel2,color:C.white,border:`1px solid ${C.line}`,borderRadius:12,padding:12,fontFamily:ff,fontSize:13,lineHeight:1.7,resize:'vertical',boxSizing:'border-box',direction:'rtl',outline:'none'}}/>
+        <div style={{fontFamily:df,fontSize:20,fontWeight:800,marginBottom:6}}>סיכום היום</div>
+        <div style={{color:MUTED,fontSize:12,marginBottom:12}}>אפשר לערוך את הטקסט לפני השיתוף.</div>
+        <textarea value={sumText} onChange={e=>setSumText(e.target.value)} aria-label="טקסט הסיכום" style={{width:'100%',height:250,background:C.panel2,color:C.white,border:`1px solid ${C.line}`,borderRadius:12,padding:12,fontFamily:ff,fontSize:13,lineHeight:1.7,resize:'vertical',boxSizing:'border-box',direction:'rtl',outline:'none'}}/>
         <div style={{display:'flex',gap:8,marginTop:14}}>
-          <button onClick={shareSummary} style={{flex:1,background:C.gold,color:C.panel2,border:'none',borderRadius:12,padding:12,fontWeight:800,fontSize:14,cursor:'pointer',fontFamily:ff}}>{'📤 שיתוף'}</button>
-          <button onClick={copySummary} style={{flex:1,background:'transparent',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:12,padding:12,fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:ff}}>{copied?'✓ הועתק':'📋 העתקה'}</button>
+          <button onClick={shareSummary} style={{flex:1,minHeight:46,background:C.gold,color:C.panel2,border:'none',borderRadius:12,fontWeight:800,fontSize:14,cursor:'pointer',fontFamily:ff}}>שיתוף</button>
+          <button onClick={copySummary} style={{flex:1,minHeight:46,background:'transparent',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:12,fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:ff}}>{copied?'✓ הועתק':'העתקה'}</button>
         </div>
       </Ov>}
+
       {weekOpen&&<Ov onClose={()=>setWeekOpen(false)}>
-        <div style={{fontFamily:df,fontSize:20,fontWeight:800,marginBottom:2}}>{'📈 דיווח שבועי מצטבר'}</div>
-        <div style={{color:C.sub,fontSize:12,marginBottom:14}}>{weekData?`שבוע ${weekData.range} · ראשון–חמישי · אשראי (א׳) וגיוסים`:'טוען את נתוני השבוע…'}</div>
-        {weekLoading&&<div style={{textAlign:'center',padding:'24px 0',color:C.goldSoft,fontSize:14}}>{'⏳ מסכם את כל ימי השבוע…'}</div>}
+        <div style={{fontFamily:df,fontSize:20,fontWeight:800,marginBottom:2}}>דיווח שבועי מצטבר</div>
+        <div style={{color:MUTED,fontSize:12,marginBottom:14}}>{weekData?`שבוע ${weekData.range} · ראשון–חמישי · אשראי (א׳) וגיוסים`:'טוען את נתוני השבוע…'}</div>
+        {weekLoading&&<div style={{textAlign:'center',padding:'24px 0',color:C.goldSoft,fontSize:14}}>מסכם את כל ימי השבוע…</div>}
         {!weekLoading&&weekData&&(<div>
           <div style={{display:'grid',gridTemplateColumns:'minmax(70px,1fr) 78px 64px',gap:6,alignItems:'center'}}>
-            <div style={{fontWeight:800,fontSize:12,color:C.goldSoft,textAlign:'right',paddingRight:4}}>{'בנקאי'}</div>
-            <div style={{fontWeight:800,fontSize:12,color:C.goldSoft,textAlign:'center'}}>{'אשראי (א׳)'}</div>
-            <div style={{fontWeight:800,fontSize:12,color:C.goldSoft,textAlign:'center'}}>{'גיוס'}</div>
+            <div style={{fontWeight:800,fontSize:12,color:C.goldSoft,textAlign:'right',paddingRight:4}}>בנקאי</div>
+            <div style={{fontWeight:800,fontSize:12,color:C.goldSoft,textAlign:'center'}}>אשראי (א׳)</div>
+            <div style={{fontWeight:800,fontSize:12,color:C.goldSoft,textAlign:'center'}}>גיוס</div>
             {weekData.list.map((x,i)=>(<RF key={i}>
               <div style={{background:C.panel2,borderRadius:9,padding:'11px 8px',textAlign:'right',fontWeight:700,fontSize:14,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{x.name}</div>
               <div style={{background:C.panel2,borderRadius:9,padding:'11px 4px',textAlign:'center',fontWeight:800,fontSize:15,color:x.credit?C.gold:C.sub}}>{x.credit||0}</div>
               <div style={{background:C.panel2,borderRadius:9,padding:'11px 4px',textAlign:'center',fontWeight:800,fontSize:15,color:x.recruit?'#7FCF9A':C.sub}}>{x.recruit||0}</div>
             </RF>))}
-            <div style={{background:C.gold,color:C.panel2,borderRadius:9,padding:'12px 8px',textAlign:'right',fontWeight:800,fontSize:14,marginTop:4}}>{'סה״כ'}</div>
+            <div style={{background:C.gold,color:C.panel2,borderRadius:9,padding:'12px 8px',textAlign:'right',fontWeight:800,fontSize:14,marginTop:4}}>סה״כ</div>
             <div style={{background:C.gold,color:C.panel2,borderRadius:9,padding:'12px 4px',textAlign:'center',fontWeight:800,fontSize:16,marginTop:4}}>{weekData.totals.credit}</div>
             <div style={{background:C.gold,color:C.panel2,borderRadius:9,padding:'12px 4px',textAlign:'center',fontWeight:800,fontSize:16,marginTop:4}}>{weekData.totals.recruit}</div>
           </div>
-          <div style={{color:C.sub,fontSize:11,marginTop:12,textAlign:'center',lineHeight:1.6}}>{'מצטבר מכל דיווחי הביצועים בשבוע. סימוני ✅ נשארים יומיים. תיקון רטרואקטיבי — דרך אדמין בכל יום.'}</div>
+          <div style={{color:MUTED,fontSize:11,marginTop:12,textAlign:'center',lineHeight:1.6}}>מצטבר מכל דיווחי הביצועים בשבוע. תיקון של יום קודם: במצב ניהול.</div>
         </div>)}
-        <button onClick={()=>setWeekOpen(false)} style={{width:'100%',marginTop:16,background:'transparent',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:12,padding:12,fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:ff}}>{'סגור'}</button>
+        <button onClick={()=>setWeekOpen(false)} style={{width:'100%',marginTop:16,minHeight:46,background:'transparent',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:12,fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:ff}}>סגירה</button>
       </Ov>}
     </div>
   )
 }
-function Bo({board,admin,locked,pool,celebrate,onToggle,onRenameTarget,onRemoveTarget,onRemoveRow,onSetRowName,onAddTarget,onAddRow}){
-  /* תאים קומפקטיים לנייד */
-  const NW=admin?108:110, CW=58
-  const cols=`${NW}px repeat(${board.targets.length},${CW}px)`
-  const ff=`'Heebo','Segoe UI',system-ui,Arial,sans-serif`
-  const scRef=useRef(null)
-  const[edge,setEdge]=useState({l:false,r:false})
-  const upd=useCallback(()=>{const el=scRef.current;if(!el)return;const max=el.scrollWidth-el.clientWidth;const s=Math.abs(el.scrollLeft);setEdge({l:s<max-2,r:s>2})},[])
-  useEffect(()=>{upd();const el=scRef.current;const raf=requestAnimationFrame(upd);let ro;if(el&&'ResizeObserver'in window){ro=new ResizeObserver(upd);ro.observe(el)}window.addEventListener('resize',upd);return()=>{cancelAnimationFrame(raf);if(ro)ro.disconnect();window.removeEventListener('resize',upd)}},[upd,board])
 
+/* ══ רכיבי עיצוב משותפים ══ */
+const FF=`'Heebo','Segoe UI',system-ui,Arial,sans-serif`
+const SUB='#5E6B78',MUTED='#A9B7C6',DONE='#2E7D46',DASH='#C9BEA4'
+const IP={
+  grid:<><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></>,
+  bars:<path d="M5 20V11M12 20V4M19 20v-6M2 20h20"/>,
+  clock:<><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
+  target:<><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></>,
+  share:<><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></>,
+  gear:<><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></>,
+  chevR:<path d="M9 18l6-6-6-6"/>,
+  chevL:<path d="M15 18l-6-6 6-6"/>,
+  check:<path d="M5 12.5l4.5 4.5L19 7.5"/>,
+  x:<path d="M6 6l12 12M18 6L6 18"/>,
+  help:<><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17.5v.01"/></>,
+  play:<><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/></>,
+  lock:<><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></>,
+  doc:<><path d="M7 3h7l4 4v14H7z"/><path d="M10 12h5M10 16h5"/></>,
+  trend:<><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></>,
+  cal:<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></>,
+  link:<><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></>,
+  reset:<><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></>,
+}
+function Ic({n,s=22,w=2}){return<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{IP[n]}</svg>}
+function Kpi({label,value,unit,last}){return<div style={{display:'flex',alignItems:'baseline',justifyContent:'space-between',gap:8,borderBottom:last?'none':`1px solid ${C.line}`,paddingBottom:last?0:6}}><span style={{fontSize:13,color:MUTED}}>{label}</span><span style={{fontSize:18,fontWeight:800,whiteSpace:'nowrap'}}>{value}{unit&&<span style={{fontSize:13,color:MUTED,fontWeight:500}}> {unit}</span>}</span></div>}
+function SheetBtn({icon,label,onClick,primary}){return<button onClick={onClick} style={{display:'flex',alignItems:'center',gap:12,minHeight:50,background:primary?C.gold:'#12243a',color:primary?C.panel2:C.goldSoft,border:primary?'none':`1px solid ${C.line}`,borderRadius:12,padding:'0 14px',fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:FF,textAlign:'right'}}><Ic n={icon} s={20}/>{label}</button>}
+function Step({n,done,label,action,onAction}){return<div style={{display:'flex',alignItems:'center',gap:10}}>
+  {done?<span style={{width:28,height:28,borderRadius:99,background:DONE,color:'#fff',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}><Ic n="check" s={16} w={3}/></span>
+  :<span style={{width:28,height:28,boxSizing:'border-box',borderRadius:99,border:`2px solid ${C.ink}`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:14,fontWeight:800,flexShrink:0}}>{n}</span>}
+  <span style={{flex:1,fontSize:15,fontWeight:700,color:done?SUB:C.ink,textDecoration:done?'line-through':'none'}}>{label}</span>
+  {!done&&<button onClick={onAction} style={{minHeight:44,background:C.ink,color:C.board,border:'none',borderRadius:10,padding:'0 14px',fontSize:13,fontWeight:800,cursor:'pointer',fontFamily:FF,flexShrink:0}}>{action}</button>}
+</div>}
+function SGroup({title,danger,children}){return<section style={{display:'flex',flexDirection:'column',gap:8,marginBottom:18}}>
+  <h2 style={{margin:0,fontSize:13,fontWeight:800,color:danger?'#F0C4BE':C.goldSoft}}>{title}</h2>
+  <div style={{background:C.panel,border:`1px solid ${danger?'#5A2E2A':C.line}`,borderRadius:16,overflow:'hidden'}}>{children}</div>
+</section>}
+function SRow({title,sub,onClick,last,open,danger}){return<button onClick={onClick} aria-expanded={open===undefined?undefined:open} style={{width:'100%',minHeight:60,background:'transparent',border:'none',borderBottom:last?'none':`1px solid ${C.line}`,color:danger?'#F0C4BE':C.white,display:'flex',alignItems:'center',gap:12,padding:'8px 14px',textAlign:'right',cursor:'pointer',fontFamily:FF}}>
+  <span style={{flex:1,display:'flex',flexDirection:'column',gap:2}}><span style={{fontSize:15,fontWeight:700}}>{title}</span><span style={{fontSize:13,color:MUTED}}>{sub}</span></span>
+  <span style={{color:MUTED,transform:open?'rotate(-90deg)':'none',display:'flex'}}><Ic n="chevL" s={18} w={2.2}/></span>
+</button>}
+const mini=(bg,fg)=>({flexShrink:0,width:24,height:24,borderRadius:99,background:bg,color:fg,border:'none',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',padding:0})
+
+/* ══ לוח היעדים (בינגו) ══ */
+function Bo({board,admin,locked,pool,celebrate,onToggle,onRenameTarget,onRemoveTarget,onRemoveRow,onSetRowName,onAddTarget,onAddRow}){
+  const n=board.targets.length
+  const cols=`minmax(112px,1fr) repeat(${n},60px)`
   return(
     <div>
-      {/* הלוח עצמו — גולל רק בתוכו */}
-      <div style={{position:'relative'}}>
-      <div ref={scRef} onScroll={upd} style={{background:C.board,borderRadius:20,padding:10,boxShadow:'0 12px 36px rgba(0,0,0,.4)',overflowX:'auto',WebkitOverflowScrolling:'touch'}}>
-        <div style={{display:'grid',gridTemplateColumns:cols,gap:5,minWidth:'fit-content'}}>
-
-          {/* שורת כותרות יעדים */}
-          <div style={{background:C.board}}/>
+      <div style={{background:C.board,borderRadius:20,padding:10,color:C.ink,boxShadow:'0 12px 36px rgba(0,0,0,.35)',overflowX:'auto',WebkitOverflowScrolling:'touch'}}>
+        <div style={{display:'grid',gridTemplateColumns:cols,gap:6,minWidth:'fit-content'}}>
+          <div style={{position:'sticky',right:0,zIndex:2,background:C.board,fontSize:12,fontWeight:700,color:SUB,alignSelf:'end',padding:'0 4px 8px'}}>בנקאי</div>
           {board.targets.map(t=>{
             const cf=board.rows.length>0&&board.rows.every(r=>board.cells[`${r.id}::${t.id}`])
-            return(<div key={t.id} style={{position:'relative',textAlign:'center'}}>
-              <EL value={t.label} disabled={!admin} onSave={l=>onRenameTarget(t.id,l)} style={{color:C.ink,fontSize:12,fontWeight:700,borderBottom:`2.5px solid ${cf?C.done:C.boardLine}`,minHeight:34,display:'flex',alignItems:'center',justifyContent:'center',lineHeight:1.2}}/>
-              {cf&&<div style={{fontSize:10,color:C.done,fontWeight:700}}>{'✓ מלא'}</div>}
-              {admin&&<button onClick={()=>onRemoveTarget(t.id)} title="הסר יעד" style={{position:'absolute',top:-6,insetInlineEnd:-6,width:20,height:20,borderRadius:99,background:C.pend,color:'#fff',border:'2px solid '+C.board,fontSize:13,lineHeight:'16px',cursor:'pointer',fontWeight:700}}>{'−'}</button>}
+            return(<div key={t.id} style={{display:'flex',flexDirection:'column',justifyContent:'flex-end',alignItems:'stretch',gap:4}}>
+              {admin&&<button onClick={()=>onRemoveTarget(t.id)} aria-label={`הסרת היעד ${t.label}`} style={{...mini('#B4453C','#fff'),alignSelf:'center'}}><Ic n="x" s={12} w={3}/></button>}
+              <EL value={t.label} disabled={!admin} onSave={l=>onRenameTarget(t.id,l)} style={{color:C.ink,fontSize:12,fontWeight:800,textAlign:'center',lineHeight:1.2,minHeight:34,display:'flex',alignItems:'flex-end',justifyContent:'center',borderBottom:`3px solid ${cf?DONE:C.boardLine}`,borderRadius:0,paddingBottom:4,wordBreak:'break-word'}}/>
             </div>)
           })}
-
-          {/* שורות בנקאים */}
           {board.rows.map(r=>{
-            const rf=board.targets.length>0&&board.targets.every(t=>board.cells[`${r.id}::${t.id}`])
-            const ic=celebrate===r.id
+            const d=board.targets.filter(t=>board.cells[`${r.id}::${t.id}`]).length
+            const full=n>0&&d===n
+            const glow=celebrate===r.id
             return(<RF key={r.id}>
-              {/* תא שם + כפתור מחיקה בתוכו (תמיד גלוי) */}
               <div style={{position:'sticky',right:0,zIndex:2,background:C.board}}>
-                <div style={{display:'flex',alignItems:'center',gap:4,background:rf?'#FBF3D9':C.white,border:`1.5px solid ${rf?C.gold:C.boardLine}`,borderRadius:12,padding:'0 6px',height:54,boxShadow:ic?`0 0 0 3px ${C.gold},0 0 14px ${C.gold}55`:'none',transition:'box-shadow .4s'}}>
-                  {/* כפתור מחיקת שורה — בתוך תא השם */}
-                  {admin&&<button onClick={()=>onRemoveRow(r.id)} title="הסר בנקאי" style={{flexShrink:0,width:22,height:22,borderRadius:99,background:C.pendBg,color:C.pend,border:`1.5px solid ${C.pendBd}`,fontSize:15,lineHeight:'20px',cursor:'pointer',fontWeight:700,textAlign:'center'}}>{'−'}</button>}
-                  {admin?
-                    <select value={r.name} onChange={e=>onSetRowName(r.id,e.target.value)} style={{flex:1,background:'transparent',color:C.ink,border:'none',fontFamily:ff,fontSize:13,fontWeight:700,outline:'none',cursor:'pointer',direction:'rtl',minWidth:0}}>
+                <div style={{background:full?'#FBF3D9':'#fff',border:`1.5px solid ${full?C.gold:C.boardLine}`,borderRadius:12,padding:'7px 9px',minHeight:52,height:'100%',boxSizing:'border-box',display:'flex',flexDirection:'column',justifyContent:'center',gap:6,boxShadow:glow?`0 0 0 3px ${C.gold},0 0 16px ${C.gold}66`:'none',transition:'box-shadow .4s'}}>
+                  <div style={{display:'flex',alignItems:'center',gap:6}}>
+                    {admin&&<button onClick={()=>onRemoveRow(r.id)} aria-label={`הסרת ${r.name} מהלוח`} style={mini(C.pendBg,C.pend)}><Ic n="x" s={12} w={3}/></button>}
+                    {admin?<select value={r.name} onChange={e=>onSetRowName(r.id,e.target.value)} aria-label="שם הבנקאי בשורה" style={{flex:1,minWidth:0,background:'transparent',color:C.ink,border:'none',fontFamily:FF,fontSize:14,fontWeight:800,outline:'none',cursor:'pointer',direction:'rtl',padding:0}}>
                       {!pool.includes(r.name)&&<option value={r.name}>{r.name}</option>}
-                      {pool.map(n=><option key={n} value={n}>{n}</option>)}
-                    </select>:
-                    <span style={{flex:1,color:C.ink,fontSize:14,fontWeight:700,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.name}</span>
-                  }
-                  {rf&&<span style={{fontSize:13,flexShrink:0}}>{'🎉'}</span>}
+                      {pool.filter(Boolean).map(p=><option key={p} value={p}>{p}</option>)}
+                    </select>:<span style={{flex:1,minWidth:0,fontSize:15,fontWeight:800,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.name}</span>}
+                    <span style={{fontSize:12,fontWeight:800,color:full?'#8A6B22':SUB,flexShrink:0}}>{d}/{n}</span>
+                  </div>
+                  <div style={{height:5,borderRadius:3,background:'#E4DCC8',overflow:'hidden'}}><div style={{height:5,borderRadius:3,width:`${n?Math.round(d/n*100):0}%`,background:full?'#A8842E':DONE,transition:'width .3s'}}/></div>
                 </div>
               </div>
-
-              {/* תאי יעדים */}
               {board.targets.map(t=>{
                 const done=!!board.cells[`${r.id}::${t.id}`]
-                return<button key={t.id} onClick={locked?undefined:()=>onToggle(r.id,t.id)} style={{height:54,borderRadius:12,cursor:locked?'default':'pointer',background:done?C.doneBg:C.pendBg,border:`2px solid ${done?C.doneBd:C.pendBd}`,fontSize:22,display:'flex',alignItems:'center',justifyContent:'center',transition:'transform .1s ease'}} onMouseDown={e=>!locked&&(e.currentTarget.style.transform='scale(.88)')} onMouseUp={e=>e.currentTarget.style.transform='scale(1)'} onMouseLeave={e=>e.currentTarget.style.transform='scale(1)'}>{done?'✅':'❌'}</button>
+                const lbl=`${r.name} · ${t.label}`
+                return done
+                  ?<button key={t.id} disabled={locked} onClick={()=>onToggle(r.id,t.id)} aria-label={`${lbl} · בוצע`} aria-pressed="true" style={{minHeight:52,borderRadius:12,border:'none',background:DONE,color:'#fff',display:'flex',alignItems:'center',justifyContent:'center',cursor:locked?'default':'pointer',padding:0}}><Ic n="check" s={24} w={3}/></button>
+                  :<button key={t.id} disabled={locked} onClick={()=>onToggle(r.id,t.id)} aria-label={`${lbl} · עוד לא`} aria-pressed="false" style={{minHeight:52,borderRadius:12,border:`2px dashed ${DASH}`,background:locked?'#F1ECDF':'#fff',cursor:locked?'default':'pointer',padding:0}}/>
               })}
             </RF>)
           })}
         </div>
-      </div>
-      {edge.l&&<div style={{position:'absolute',left:18,bottom:'100%',marginBottom:3,pointerEvents:'none',zIndex:3,fontSize:30,lineHeight:1,color:C.gold,fontWeight:500,textShadow:'0 1px 3px rgba(0,0,0,.5)'}}>{'\u2039'}</div>}
-      {edge.r&&<div style={{position:'absolute',right:NW+14,bottom:'100%',marginBottom:3,pointerEvents:'none',zIndex:3,fontSize:30,lineHeight:1,color:C.gold,fontWeight:500,textShadow:'0 1px 3px rgba(0,0,0,.5)'}}>{'\u203a'}</div>}
-      </div>
-
-      {/* כפתורי הוספה — מחוץ לאזור הגלילה, תמיד גלויים */}
-      {admin&&(
-        <div style={{display:'flex',gap:8,marginTop:8}}>
-          <button onClick={onAddRow} style={{flex:1,background:C.doneBg,color:C.done,border:`2px dashed ${C.done}`,borderRadius:12,height:46,fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:ff}}>{'＋ הוסף בנקאי'}</button>
-          <button onClick={onAddTarget} style={{flex:1,background:'#EBF3FB',color:'#3B6EA5',border:'2px dashed #3B6EA5',borderRadius:12,height:46,fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:ff}}>{'＋ הוסף יעד'}</button>
+        <div style={{display:'flex',justifyContent:'center',gap:16,marginTop:10,fontSize:12,color:SUB,fontWeight:500,flexWrap:'wrap'}}>
+          <span style={{display:'flex',alignItems:'center',gap:6}}><span style={{width:14,height:14,borderRadius:4,background:DONE}}/>בוצע</span>
+          <span style={{display:'flex',alignItems:'center',gap:6}}><span style={{width:10,height:10,borderRadius:4,border:`2px dashed ${DASH}`,background:'#fff'}}/>{locked?'עוד לא':'עוד לא · לחיצה לסימון'}</span>
+          {admin&&<span style={{color:'#8A6B22',fontWeight:700}}>לחיצה על שם יעד משנה אותו</span>}
         </div>
-      )}
+      </div>
+      {admin&&<div style={{display:'flex',gap:8,marginTop:10}}>
+        <button onClick={onAddRow} style={{flex:1,minHeight:46,background:'transparent',color:'#7FCF9A',border:'1.5px dashed #7FCF9A',borderRadius:12,fontWeight:800,fontSize:14,cursor:'pointer',fontFamily:FF}}>+ הוספת בנקאי</button>
+        <button onClick={onAddTarget} style={{flex:1,minHeight:46,background:'transparent',color:C.gold,border:`1.5px dashed ${C.gold}`,borderRadius:12,fontWeight:800,fontSize:14,cursor:'pointer',fontFamily:FF}}>+ הוספת יעד</button>
+      </div>}
     </div>
   )
 }
 const RF=({children})=><>{children}</>
 
-/* ══ PERFORMANCE REPORT ══ */
-function Rep({C,board,locked,capture,admin,meta,onChange,onSave,onWeekly,onAddCol,onRenameCol,onRemoveCol,onToggleLock}){
-  const f=`'Heebo','Segoe UI',system-ui,Arial,sans-serif`
+/* ══ דיווח ביצועים ══ */
+function Rep({board,locked,admin,meta,onChange,onSave,onWeekly,onAddCol,onRenameCol,onRemoveCol}){
   const rows=board.rows,rep=board.reports||{}
   const custom=(meta&&Array.isArray(meta.repCols))?meta.repCols:[]
   const cols=[...BASECOLS.map(([id,label])=>({id,label,base:true})),...custom.map(c=>({id:c.id,label:c.label,base:false}))]
   const repLock=!!(meta&&meta.repLock)
-  const dis=capture||(!admin&&(locked||repLock))
-  const base={width:'100%',boxSizing:'border-box',border:`1px solid ${C.line}`,borderRadius:9,textAlign:'center',fontFamily:f,fontSize:16,fontWeight:800,color:C.ink,padding:'12px 2px',outline:'none'}
-  const inpS=d=>({...base,background:d?'#EFEDE4':'#fff'})
-  const th={fontFamily:f,fontWeight:800,fontSize:11.5,color:C.ink,textAlign:'center',padding:'0 0 4px',lineHeight:1.15}
-  const cw='58px'
+  const dis=!admin&&(locked||repLock)
+  const totals=cols.map(c=>rows.reduce((a,r)=>a+(parseInt((rep[r.id]||{})[c.id],10)||0),0))
+  const grid=`minmax(76px,1fr) repeat(${cols.length},58px)`
+  const status=dis?(repLock?'נעול על ידי המנהל · צפייה בלבד':'יום שעבר · צפייה בלבד'):(admin&&repLock?'נעול לצוות · את/ה יכול/ה לערוך':'פתוח לעריכה · נשמר לבד')
+  const open=!dis&&!(admin&&repLock)
   return(
-    <div style={{background:C.board,borderRadius:20,padding:12,boxShadow:'0 12px 36px rgba(0,0,0,.4)'}}>
-      {!capture&&onWeekly&&<button onClick={onWeekly} style={{width:'100%',marginBottom:10,display:'flex',alignItems:'center',justifyContent:'center',gap:8,background:'#12243a',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:12,padding:'12px',fontWeight:800,fontSize:14,cursor:'pointer',fontFamily:f}}>{'📈 דיווח שבועי מצטבר'}</button>}
-      {!capture&&admin&&<div style={{display:'flex',gap:8,marginBottom:10}}>
-        <button onClick={onAddCol} style={{flex:1,background:'#12243a',color:C.gold,border:`1.5px dashed ${C.gold}`,borderRadius:12,padding:'10px',fontWeight:800,fontSize:13,cursor:'pointer',fontFamily:f}}>{'➕ הוסף עמודה'}</button>
-        <button onClick={onToggleLock} style={{flex:1,background:repLock?C.gold:'#12243a',color:repLock?C.panel2:C.goldSoft,border:`1.5px solid ${C.gold}`,borderRadius:12,padding:'10px',fontWeight:800,fontSize:13,cursor:'pointer',fontFamily:f}}>{repLock?'🔓 פתח דיווח':'🔒 נעל דיווח'}</button>
-      </div>}
-      {!capture&&repLock&&<div style={{background:'#F4E0DC',border:`1px solid ${C.pendBd}`,color:C.pend,borderRadius:10,padding:'8px 10px',fontSize:12.5,fontWeight:700,textAlign:'center',marginBottom:10,fontFamily:f}}>{admin?'🔒 הדיווח נעול — הצוות בצפייה בלבד. אתה (אדמין) עדיין יכול לערוך.':'🔒 הדיווח נעול על ידי המנהל — צפייה בלבד.'}</div>}
-      <div style={{overflowX:'auto',WebkitOverflowScrolling:'touch'}}>
-      <div style={{display:'grid',gridTemplateColumns:`minmax(72px,1fr) repeat(${cols.length},${cw})`,gap:5,alignItems:'center',minWidth:76+cols.length*63}}>
-        <div style={{...th,textAlign:'right',paddingRight:4}}>{'בנקאי'}</div>
-        {cols.map(c=>(!capture&&admin&&!c.base)
-          ? <div key={c.id} style={{display:'flex',flexDirection:'column',alignItems:'center',gap:1}}>
-              <div onClick={()=>onRemoveCol(c.id)} title="הסר עמודה" style={{cursor:'pointer',color:C.pend,fontSize:12,lineHeight:1,fontWeight:800}}>{'✕'}</div>
-              <EL value={c.label} onSave={l=>onRenameCol(c.id,l)} style={{...th,fontSize:11}}/>
-            </div>
-          : <div key={c.id} style={th}>{c.label}</div>)}
-        {rows.map(r=>{const v=rep[r.id]||{};return(<RF key={r.id}>
-          <div style={{background:'#FBFAF3',border:`1px solid ${C.line}`,borderRadius:9,padding:'12px 6px',textAlign:'right',fontFamily:f,fontWeight:800,fontSize:13.5,color:C.ink,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{r.name}</div>
-          {cols.map(c=><input key={c.id} type="tel" inputMode="numeric" disabled={dis} value={v[c.id]||''} onChange={e=>onChange(r.id,c.id,e.target.value)} onBlur={onSave} placeholder="0" style={inpS(dis)}/>)}
-        </RF>)})}
+    <div>
+      <div style={{background:C.board,borderRadius:20,padding:12,color:C.ink,boxShadow:'0 12px 36px rgba(0,0,0,.35)'}}>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,padding:'2px 4px 10px',flexWrap:'wrap'}}>
+          <h2 style={{margin:0,fontSize:16,fontWeight:800}}>דיווח ביצועים</h2>
+          <span style={{display:'flex',alignItems:'center',gap:6,fontSize:12,fontWeight:700,color:open?DONE:'#9A3A33'}}>{open?<span style={{width:8,height:8,borderRadius:99,background:DONE}}/>:<Ic n="lock" s={14}/>}{status}</span>
+        </div>
+        <div style={{overflowX:'auto',WebkitOverflowScrolling:'touch'}}>
+          <div style={{display:'grid',gridTemplateColumns:grid,gap:6,minWidth:'fit-content',alignItems:'stretch'}}>
+            <div style={{fontSize:12,fontWeight:700,color:SUB,alignSelf:'end',padding:'0 4px 4px'}}>בנקאי</div>
+            {cols.map(c=>(admin&&!c.base)
+              ?<div key={c.id} style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'flex-end',gap:2}}>
+                <button onClick={()=>onRemoveCol(c.id)} aria-label={`הסרת העמודה ${c.label}`} style={mini(C.pendBg,C.pend)}><Ic n="x" s={12} w={3}/></button>
+                <EL value={c.label} onSave={l=>onRenameCol(c.id,l)} style={{fontSize:12,fontWeight:800,textAlign:'center',lineHeight:1.2,color:C.ink}}/>
+              </div>
+              :<div key={c.id} style={{textAlign:'center',fontSize:12,fontWeight:800,lineHeight:1.2,alignSelf:'end',paddingBottom:4}}>{c.id==='credit'?<>אשראי<br/><span style={{fontWeight:500,color:SUB}}>א׳ ₪</span></>:c.label}</div>)}
+            {rows.map(r=>{const v=rep[r.id]||{};return(<RF key={r.id}>
+              <div style={{background:'#fff',border:`1.5px solid ${C.boardLine}`,borderRadius:12,padding:'0 10px',minHeight:50,display:'flex',alignItems:'center',fontSize:15,fontWeight:800,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{r.name}</div>
+              {cols.map(c=><input key={c.id} type="tel" inputMode="numeric" disabled={dis} value={v[c.id]||''} onChange={e=>onChange(r.id,c.id,e.target.value)} onBlur={onSave} placeholder="0" aria-label={`${r.name} · ${c.label}`} style={{width:'100%',minHeight:50,boxSizing:'border-box',border:`1.5px solid ${C.boardLine}`,borderRadius:12,background:dis?'#F1ECDF':'#fff',textAlign:'center',fontFamily:FF,fontSize:17,fontWeight:800,color:C.ink,outline:'none',padding:'0 2px'}}/>)}
+            </RF>)})}
+            <div style={{background:C.ink,color:C.board,borderRadius:12,padding:'0 10px',minHeight:50,display:'flex',alignItems:'center',fontSize:15,fontWeight:800,marginTop:4}}>סה״כ</div>
+            {totals.map((t,i)=><div key={i} style={{background:C.ink,color:C.goldSoft,borderRadius:12,minHeight:50,display:'flex',alignItems:'center',justifyContent:'center',fontSize:16,fontWeight:800,marginTop:4}}>{t.toLocaleString('en-US')}</div>)}
+          </div>
+        </div>
+        {admin&&custom.length<6&&<button onClick={onAddCol} style={{width:'100%',marginTop:10,minHeight:44,background:'transparent',color:'#8A6B22',border:`1.5px dashed ${C.gold}`,borderRadius:12,fontWeight:800,fontSize:14,cursor:'pointer',fontFamily:FF}}>+ הוספת עמודה</button>}
       </div>
+      <button onClick={onWeekly} style={{width:'100%',marginTop:12,minHeight:50,background:C.panel,color:C.goldSoft,border:`1.5px solid ${C.gold}`,borderRadius:14,fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:FF,display:'flex',alignItems:'center',justifyContent:'center',gap:8}}><Ic n="trend" s={20}/>סיכום שבועי מצטבר</button>
+    </div>
+  )
+}
+
+/* ══ עמדה סגורה ══ */
+function Sched({board,locked,onMode,onAssign,onAddSlot,onRemoveSlot,onTimeChange,onTimeSave,onReset}){
+  const sc=board.schedule||{}
+  const mode=sc.mode||'60'
+  const bk=schBucket(sc,mode)
+  const slots=schedSlots(mode,bk.extra)
+  const rows=board.rows||[]
+  const byId=Object.fromEntries(rows.map(r=>[r.id,r]))
+  const filled=slots.filter(s=>byId[bk.assign[s.i]]).length
+  const seg=on=>({minHeight:40,border:'none',borderRadius:10,background:on?C.gold:'transparent',color:on?C.panel2:C.goldSoft,fontSize:14,fontWeight:on?800:700,cursor:locked?'default':'pointer',fontFamily:FF,opacity:locked&&!on?.6:1})
+  return(
+    <div>
+      <div role="group" aria-label="אורך משמרת" style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:4,background:C.panel,border:`1px solid ${C.line}`,borderRadius:14,padding:4,marginBottom:12}}>
+        {[['60','שעה'],['90','שעה ורבע'],['half','שעה וחצי']].map(([m,l])=><button key={m} disabled={locked} aria-pressed={mode===m} onClick={()=>onMode(m)} style={seg(mode===m)}>{l}</button>)}
       </div>
-      {!capture&&<div style={{color:C.ink,opacity:.6,fontSize:12,marginTop:12,textAlign:'center',fontFamily:f}}>{locked?'🔒 יום עבר · לצפייה בלבד.':(admin?'מצב אדמין · אפשר להוסיף/לערוך/למחוק עמודות · נשמר אוטומטית.':'נשמר אוטומטית.')}</div>}
+      <div style={{background:C.board,borderRadius:20,padding:12,color:C.ink,boxShadow:'0 12px 36px rgba(0,0,0,.35)',display:'flex',flexDirection:'column',gap:8}}>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'2px 4px'}}>
+          <h2 style={{margin:0,fontSize:16,fontWeight:800}}>מי בעמדה הסגורה</h2>
+          <span style={{fontSize:13,fontWeight:700,color:SUB}}>{filled} מתוך {slots.length} משובצים</span>
+        </div>
+        {slots.map(sl=>{
+          const val=bk.assign[sl.i]||''
+          const who=byId[val]
+          const tv=bk.times[sl.i]??sl.label
+          const isLastExtra=sl.i===slots.length-1&&sl.i>=schedBase(mode)
+          return(<div key={sl.i} style={{display:'flex',alignItems:'center',gap:8}}>
+            <input disabled={locked} value={tv} onChange={e=>onTimeChange(sl.i,e.target.value)} onBlur={()=>onTimeSave(sl.i)} dir="ltr" aria-label="שעות" style={{width:108,flexShrink:0,minHeight:52,boxSizing:'border-box',background:locked?'#F1ECDF':'#fff',border:`1.5px solid ${C.boardLine}`,borderRadius:12,textAlign:'center',fontFamily:FF,fontWeight:800,fontSize:15,color:C.ink,outline:'none'}}/>
+            <label style={{flex:1,minWidth:0,minHeight:52,boxSizing:'border-box',display:'flex',alignItems:'center',gap:10,padding:'0 10px',borderRadius:12,background:who?'#FBF3D9':(locked?'#F1ECDF':'#fff'),border:who?`1.5px solid ${C.gold}`:`2px dashed ${DASH}`,cursor:locked?'default':'pointer'}}>
+              {who&&<span style={{width:32,height:32,borderRadius:99,background:C.ink,color:C.board,display:'flex',alignItems:'center',justifyContent:'center',fontSize:14,fontWeight:800,flexShrink:0}}>{(who.name||'?').charAt(0)}</span>}
+              <select disabled={locked} value={who?val:''} onChange={e=>onAssign(sl.i,e.target.value)} aria-label={`שיבוץ ${tv}`} style={{flex:1,minWidth:0,background:'transparent',border:'none',fontFamily:FF,fontSize:15,fontWeight:who?800:700,color:who?C.ink:SUB,outline:'none',direction:'rtl',cursor:locked?'default':'pointer',padding:0}}>
+                <option value="">+ שיבוץ בנקאי</option>
+                {rows.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
+              </select>
+            </label>
+            {isLastExtra&&!locked&&<button onClick={()=>onRemoveSlot(sl.i)} aria-label="הסרת השעה האחרונה" style={{...mini('transparent','#B4453C'),width:44,height:44,border:`1px solid ${C.boardLine}`,borderRadius:10}}><Ic n="x" s={16} w={2.5}/></button>}
+          </div>)
+        })}
+        {mode!=='60'&&!locked&&<button onClick={onAddSlot} style={{minHeight:46,background:'transparent',color:'#8A6B22',border:`1.5px dashed ${C.gold}`,borderRadius:12,fontWeight:800,fontSize:14,cursor:'pointer',fontFamily:FF}}>+ הוספת שעה</button>}
+      </div>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,marginTop:8,padding:'0 4px'}}>
+        <span style={{fontSize:13,color:MUTED}}>{locked?'יום שעבר · לצפייה בלבד':'לחיצה על שעה משנה אותה · נשמר לבד'}</span>
+        {!locked&&<button onClick={onReset} style={{minHeight:44,background:'transparent',border:'none',color:C.goldSoft,fontSize:14,fontWeight:700,display:'flex',alignItems:'center',gap:6,cursor:'pointer',fontFamily:FF,flexShrink:0}}><Ic n="reset" s={18}/>איפוס</button>}
+      </div>
+    </div>
+  )
+}
+
+/* ══ יעדי גיוס לרבעון ══ */
+function Quota({board,pool,admin,data,loading,y,q,tick,onShift,onChange,onSave,onAddName,onRemoveName}){
+  const all=qNames(board,data)
+  const[order,setOrder]=useState([])
+  useEffect(()=>{setOrder(qSorted(qNames(board,data),data))},[tick])
+  const uniq=order.length?[...order.filter(n=>all.includes(n)),...all.filter(n=>!order.includes(n))]:all
+  const T=data?.targets||{},A=data?.actuals||{}
+  const boardNames=new Set((board?.rows||[]).map(r=>(r.name||'').trim()))
+  const avail=(pool||[]).filter(n=>n&&!all.includes(n))
+  const tot=uniq.reduce((a,n)=>a+(parseInt(T[n],10)||0),0)
+  const act=uniq.reduce((a,n)=>a+(parseInt(A[n],10)||0),0)
+  const totPct=pctOf(act,tot)
+  const pcol=p=>p>=100?DONE:p>=50?'#8A6B22':'#B4453C'
+  const arrow={width:44,height:40,border:'none',background:'transparent',color:C.goldSoft,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}
+  const inp={width:'100%',minHeight:44,boxSizing:'border-box',border:`1.5px solid ${C.boardLine}`,borderRadius:10,background:'#fff',textAlign:'center',fontFamily:FF,fontSize:16,fontWeight:800,color:C.ink,outline:'none'}
+  return(
+    <div>
+      <div style={{display:'flex',alignItems:'center',gap:6,background:C.panel,border:`1px solid ${C.line}`,borderRadius:14,padding:4,marginBottom:12}}>
+        <button onClick={()=>onShift(-1)} aria-label="רבעון קודם" style={arrow}><Ic n="chevR" s={20} w={2.2}/></button>
+        <div style={{flex:1,textAlign:'center',fontWeight:700,fontSize:15}}>{qLabel(y,q)}</div>
+        <button onClick={()=>onShift(1)} aria-label="רבעון הבא" style={arrow}><Ic n="chevL" s={20} w={2.2}/></button>
+      </div>
+      {loading&&<div style={{textAlign:'center',padding:40,color:MUTED}}>טוען…</div>}
+      {!loading&&<>
+        <div style={{background:C.panel,border:`1px solid ${C.line}`,borderRadius:18,padding:16,display:'flex',flexDirection:'column',gap:10,marginBottom:12}}>
+          <div style={{display:'flex',alignItems:'baseline',justifyContent:'space-between'}}>
+            <span style={{fontSize:14,color:MUTED}}>גיוסים של כל הצוות</span>
+            <span style={{fontSize:28,fontWeight:800}}>{totPct}%</span>
+          </div>
+          <div style={{height:10,borderRadius:5,background:C.line,overflow:'hidden'}}><div style={{width:`${Math.min(totPct,100)}%`,height:10,borderRadius:5,background:C.gold}}/></div>
+          <div style={{fontSize:15,fontWeight:700}}>{tot?`${act} מתוך ${tot}${tot>act?` · חסרים עוד ${tot-act}`:' · היעד הושג'}`:'עוד לא הוגדרו יעדים לרבעון הזה'}</div>
+        </div>
+        <div style={{background:C.board,borderRadius:20,padding:14,color:C.ink,display:'flex',flexDirection:'column',gap:14,boxShadow:'0 12px 36px rgba(0,0,0,.35)'}}>
+          {uniq.length===0&&<div style={{textAlign:'center',color:SUB,fontSize:14,padding:'10px 0'}}>{admin?'אין בנקאים. מוסיפים מהרשימה למטה.':'אין בנקאים לרבעון הזה.'}</div>}
+          {uniq.map(n=>{const p=pctOf(A[n],T[n]);const hasT=(parseInt(T[n],10)||0)>0;const extra=!boardNames.has(n);return(
+            <div key={n} style={{display:'flex',flexDirection:'column',gap:6}}>
+              <div style={{display:'flex',alignItems:'baseline',gap:8}}>
+                {admin&&extra&&<button onClick={()=>onRemoveName(n)} aria-label={`הסרת ${n}`} style={{...mini(C.pendBg,C.pend),alignSelf:'center'}}><Ic n="x" s={12} w={3}/></button>}
+                <span style={{flex:1,minWidth:0,fontSize:16,fontWeight:800,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{n}</span>
+                <span style={{fontSize:14,fontWeight:700,color:SUB}}>{parseInt(A[n],10)||0} מתוך {parseInt(T[n],10)||0}</span>
+                <span style={{minWidth:44,textAlign:'left',fontSize:15,fontWeight:800,color:hasT?pcol(p):SUB}}>{hasT?`${p}%`:'—'}</span>
+              </div>
+              <div style={{height:10,borderRadius:5,background:'#E4DCC8',overflow:'hidden'}}><div style={{height:10,borderRadius:5,width:`${Math.min(p,100)}%`,background:pcol(p)}}/></div>
+              {admin&&<div style={{display:'flex',gap:8}}>
+                <label style={{flex:1,display:'flex',alignItems:'center',gap:6,fontSize:13,fontWeight:700,color:SUB}}>יעד<input type="tel" inputMode="numeric" value={T[n]||''} onChange={e=>onChange(n,'target',e.target.value)} onBlur={onSave} placeholder="0" style={inp}/></label>
+                <label style={{flex:1,display:'flex',alignItems:'center',gap:6,fontSize:13,fontWeight:700,color:SUB}}>ביצוע<input type="tel" inputMode="numeric" value={A[n]||''} onChange={e=>onChange(n,'actual',e.target.value)} onBlur={onSave} placeholder="0" style={inp}/></label>
+              </div>}
+            </div>)})}
+          {admin&&avail.length>0&&<select value="" onChange={e=>{onAddName(e.target.value);e.target.value=''}} aria-label="הוספת בנקאי לרבעון" style={{minHeight:46,background:'#fff',border:`1.5px dashed ${C.gold}`,borderRadius:12,padding:'0 10px',fontFamily:FF,fontSize:14,fontWeight:700,color:C.ink,outline:'none',direction:'rtl',cursor:'pointer'}}>
+            <option value="">+ הוספת בנקאי מהרשימה המלאה</option>
+            {avail.map(x=><option key={x} value={x}>{x}</option>)}
+          </select>}
+        </div>
+        <div style={{textAlign:'center',fontSize:13,color:MUTED,marginTop:10}}>{admin?'ממוין לפי אחוז ביצוע · נשמר לבד':'ממוין לפי אחוז ביצוע · עדכון היעדים במצב ניהול'}</div>
+      </>}
     </div>
   )
 }
@@ -644,101 +911,6 @@ function Cap({C,board,repCols}){
           </RF>)
         })}
       </div>
-    </div>
-  )
-}
-
-/* ══ CLOSED-POSITION SCHEDULE ══ */
-function Sched({C,board,locked,onMode,onAssign,onAddSlot,onRemoveSlot,onTimeChange,onTimeSave,onReset}){
-  const f=`'Heebo','Segoe UI',system-ui,Arial,sans-serif`
-  const sc=board.schedule||{}
-  const mode=sc.mode||'60'
-  const bk=schBucket(sc,mode)
-  const slots=schedSlots(mode,bk.extra)
-  const rows=board.rows||[]
-  const assign=bk.assign
-  const times=bk.times
-  const pill=on=>({flex:'1 1 auto',minWidth:78,background:on?C.gold:C.panel,color:on?C.panel2:C.goldSoft,border:`1px solid ${on?C.gold:C.line}`,borderRadius:12,padding:'11px 6px',fontWeight:800,fontSize:13.5,cursor:locked?'default':'pointer',fontFamily:f,opacity:locked?.6:1})
-  return(
-    <div style={{background:C.board,borderRadius:20,padding:14,boxShadow:'0 12px 36px rgba(0,0,0,.4)'}}>
-      <div style={{display:'flex',gap:8,marginBottom:14,flexWrap:'wrap'}}>
-        <button disabled={locked} onClick={()=>onMode('60')} style={pill(mode==='60')}>{'שעה'}</button>
-        <button disabled={locked} onClick={()=>onMode('90')} style={pill(mode==='90')}>{'שעה ורבע'}</button>
-        <button disabled={locked} onClick={()=>onMode('half')} style={pill(mode==='half')}>{'שעה וחצי'}</button>
-        {!locked&&<button onClick={onReset} title="איפוס שעות לברירת מחדל" aria-label="איפוס שעות" style={{flexShrink:0,width:46,background:C.panel,color:C.goldSoft,border:`1px solid ${C.line}`,borderRadius:12,fontSize:19,fontWeight:700,cursor:'pointer',fontFamily:f}}>{'↺'}</button>}
-      </div>
-      <div style={{display:'flex',flexDirection:'column',gap:8}}>
-        {slots.map(sl=>{
-          const val=assign[sl.i]||''
-          const tv=times[sl.i]??sl.label
-          const isLastExtra=sl.i===slots.length-1&&sl.i>=schedBase(mode)
-          return(<div key={sl.i} style={{display:'flex',alignItems:'center',gap:8}}>
-            <input disabled={locked} value={tv} onChange={e=>onTimeChange(sl.i,e.target.value)} onBlur={()=>onTimeSave(sl.i)} dir="ltr" aria-label="שעות הסלוט" style={{flexShrink:0,width:120,background:locked?'#EFEDE4':'#FBFAF3',border:`1px solid ${C.boardLine}`,borderRadius:12,padding:'13px 4px',textAlign:'center',fontFamily:f,fontWeight:800,fontSize:15,color:C.ink,outline:'none'}}/>
-            <select disabled={locked} value={val} onChange={e=>onAssign(sl.i,e.target.value)} style={{flex:1,minWidth:0,background:locked?'#EFEDE4':(val?'#FBF3D9':'#fff'),border:`1.5px solid ${val?C.gold:C.boardLine}`,borderRadius:12,padding:'13px 10px',fontFamily:f,fontSize:15,fontWeight:700,color:C.ink,outline:'none',direction:'rtl',cursor:locked?'default':'pointer'}}>
-              <option value="">{'— בחר בנקאי —'}</option>
-              {rows.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
-            </select>
-            {isLastExtra&&!locked&&<button onClick={()=>onRemoveSlot(sl.i)} aria-label="הסר סלוט" style={{flexShrink:0,width:44,height:44,background:'transparent',color:C.pend,border:`1px solid ${C.boardLine}`,borderRadius:10,fontSize:22,fontWeight:800,lineHeight:1,cursor:'pointer'}}>{'−'}</button>}
-          </div>)
-        })}
-      </div>
-      {mode!=='60'&&!locked&&<button onClick={onAddSlot} style={{width:'100%',marginTop:10,display:'flex',alignItems:'center',justifyContent:'center',gap:6,background:'transparent',color:'#8A6B22',border:`1.5px dashed ${C.gold}`,borderRadius:12,padding:'12px',fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:f}}>{'＋ הוסף סלוט'}</button>}
-      <div style={{color:C.ink,opacity:.6,fontSize:12,marginTop:14,textAlign:'center',fontFamily:f}}>{locked?'🔒 יום עבר · לצפייה בלבד.':'שבצו בנקאי לכל סלוט · ניתן לערוך את השעות ידנית (↺ לאיפוס) · נשמר אוטומטית.'}</div>
-    </div>
-  )
-}
-
-/* ══ QUARTERLY RECRUITMENT TARGETS ══ */
-function Quota({C,board,pool,admin,data,loading,y,q,tick,onShift,onChange,onSave,onAddName,onRemoveName}){
-  const f=`'Heebo','Segoe UI',system-ui,Arial,sans-serif`
-  const all=qNames(board,data)
-  const[order,setOrder]=useState([])
-  useEffect(()=>{setOrder(qSorted(qNames(board,data),data))},[tick])
-  const uniq=order.length?[...order.filter(n=>all.includes(n)),...all.filter(n=>!order.includes(n))]:all
-  const T=data?.targets||{},A=data?.actuals||{}
-  const boardNames=new Set((board?.rows||[]).map(r=>(r.name||'').trim()))
-  const avail=(pool||[]).filter(n=>n&&!all.includes(n))
-  const inp={width:'100%',boxSizing:'border-box',background:admin?'#fff':'#EFEDE4',border:`1px solid ${C.line}`,borderRadius:10,textAlign:'center',fontFamily:f,fontSize:17,fontWeight:800,color:C.ink,padding:'13px 4px',outline:'none'}
-  const th={fontFamily:f,fontWeight:800,fontSize:13,color:C.ink,textAlign:'center',padding:'0 0 2px'}
-  const tot=uniq.reduce((a,n)=>a+(parseInt(T[n],10)||0),0)
-  const act=uniq.reduce((a,n)=>a+(parseInt(A[n],10)||0),0)
-  const totPct=pctOf(act,tot)
-  const pcol=p=>p>=100?'#2E7D46':p>=50?'#8A6B22':'#B4453C'
-  return(
-    <div style={{background:C.board,borderRadius:20,padding:12,boxShadow:'0 12px 36px rgba(0,0,0,.4)'}}>
-      <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:12}}>
-        <button onClick={()=>onShift(-1)} aria-label="רבעון קודם" style={{flexShrink:0,width:40,height:40,background:'#12243a',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:10,fontSize:18,fontWeight:800,cursor:'pointer'}}>{'›'}</button>
-        <div style={{flex:1,textAlign:'center',fontFamily:f,fontWeight:800,fontSize:14,color:C.ink,background:'#FBF3D9',border:`1px solid ${C.gold}`,borderRadius:10,padding:'11px 6px'}}>{qLabel(y,q)}</div>
-        <button onClick={()=>onShift(1)} aria-label="רבעון הבא" style={{flexShrink:0,width:40,height:40,background:'#12243a',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:10,fontSize:18,fontWeight:800,cursor:'pointer'}}>{'‹'}</button>
-      </div>
-      {loading&&<div style={{textAlign:'center',padding:'20px 0',color:C.ink,opacity:.6,fontFamily:f,fontSize:14}}>{'⏳ טוען…'}</div>}
-      {!loading&&uniq.length===0&&<div style={{textAlign:'center',padding:'20px 0',color:C.ink,opacity:.6,fontFamily:f,fontSize:13}}>{admin?'אין בנקאים. הוסיפו מהרשימה למטה.':'אין בנקאים מוגדרים לרבעון זה.'}</div>}
-      {!loading&&uniq.length>0&&<div style={{display:'grid',gridTemplateColumns:'minmax(70px,1fr) 68px 68px 56px 30px',gap:5,alignItems:'center'}}>
-        <div style={{...th,textAlign:'right',paddingRight:6}}>{'בנקאי'}</div>
-        <div style={th}>{'יעד'}</div>
-        <div style={th}>{'ביצוע'}</div>
-        <div style={th}>{'%'}</div>
-        <div/>
-        {uniq.map(n=>{const p=pctOf(A[n],T[n]);const extra=!boardNames.has(n);return(<RF key={n}>
-          <div style={{background:'#FBFAF3',border:`1px solid ${C.line}`,borderRadius:10,padding:'13px 8px',textAlign:'right',fontFamily:f,fontWeight:800,fontSize:14,color:C.ink,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{n}</div>
-          {admin?<input type="tel" inputMode="numeric" value={T[n]||''} onChange={e=>onChange(n,'target',e.target.value)} onBlur={onSave} placeholder="0" style={inp}/>:<div style={{...inp,padding:'13px 4px'}}>{T[n]||0}</div>}
-          {admin?<input type="tel" inputMode="numeric" value={A[n]||''} onChange={e=>onChange(n,'actual',e.target.value)} onBlur={onSave} placeholder="0" style={inp}/>:<div style={{...inp,padding:'13px 4px'}}>{A[n]||0}</div>}
-          <div style={{background:'#FBFAF3',border:`1px solid ${C.line}`,borderRadius:10,padding:'13px 2px',textAlign:'center',fontFamily:f,fontWeight:800,fontSize:14,color:pcol(p)}}>{p}%</div>
-          {extra&&admin?<button onClick={()=>onRemoveName(n)} aria-label={`הסר ${n}`} title="הסר מהטבלה" style={{width:28,height:28,background:'transparent',color:'#B4453C',border:`1px solid ${C.boardLine}`,borderRadius:8,fontSize:16,fontWeight:800,lineHeight:1,cursor:'pointer'}}>{'−'}</button>:<div/>}
-        </RF>)})}
-        <div style={{background:C.gold,borderRadius:10,padding:'13px 8px',textAlign:'right',fontFamily:f,fontWeight:800,fontSize:14,color:C.panel2,marginTop:4}}>{'סה״כ'}</div>
-        <div style={{background:C.gold,borderRadius:10,padding:'13px 2px',textAlign:'center',fontFamily:f,fontWeight:800,fontSize:15,color:C.panel2,marginTop:4}}>{tot}</div>
-        <div style={{background:C.gold,borderRadius:10,padding:'13px 2px',textAlign:'center',fontFamily:f,fontWeight:800,fontSize:15,color:C.panel2,marginTop:4}}>{act}</div>
-        <div style={{background:C.gold,borderRadius:10,padding:'13px 2px',textAlign:'center',fontFamily:f,fontWeight:800,fontSize:14,color:C.panel2,marginTop:4}}>{totPct}%</div>
-        <div style={{marginTop:4}}/>
-      </div>}
-      {!loading&&admin&&avail.length>0&&<div style={{marginTop:12,display:'flex',alignItems:'center',gap:8}}>
-        <select value="" onChange={e=>{onAddName(e.target.value);e.target.value=''}} style={{flex:1,background:'#fff',border:`1.5px dashed ${C.gold}`,borderRadius:12,padding:'12px 10px',fontFamily:f,fontSize:14,fontWeight:700,color:C.ink,outline:'none',direction:'rtl',cursor:'pointer'}}>
-          <option value="">{'＋ הוסף בנקאי מהרשימה המלאה'}</option>
-          {avail.map(n=><option key={n} value={n}>{n}</option>)}
-        </select>
-      </div>}
-      <div style={{color:C.ink,opacity:.6,fontSize:12,marginTop:12,textAlign:'center',fontFamily:f}}>{admin?'יעדי גיוס רבעוניים · ממוין לפי אחוז ביצוע · נשמר אוטומטית.':'🔒 יעדי גיוס · לצפייה בלבד · עדכון דרך מצב אדמין.'}</div>
     </div>
   )
 }
@@ -813,48 +985,4 @@ function CapWeek({C,data}){
   )
 }
 
-/* ══ ADMIN PANEL ══ */
-function AP({C,pool,date,copyFrom,setCopyFrom,onClose,onLock,onClearDay,onEditPoolName,onCommitPool,onAddPool,onRemovePool,onCopyStructure,display}){
-  const f=`'Heebo','Segoe UI',system-ui,Arial,sans-serif`
-  return(
-    <div style={{position:'fixed',inset:0,zIndex:40,background:'rgba(0,0,0,.6)',display:'flex',justifyContent:'flex-start'}} onClick={onClose}>
-      <div dir="rtl" onClick={e=>e.stopPropagation()} style={{width:'min(400px,92vw)',height:'100%',background:C.panel,borderLeft:`1px solid ${C.line}`,overflowY:'auto',overflowX:'hidden',padding:20,boxSizing:'border-box',fontFamily:f}}>
-        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:20}}>
-          <div style={{fontFamily:display,fontSize:22,fontWeight:800,color:C.white}}>{'⚙️ ניהול הלוח'}</div>
-          <button onClick={onClose} style={{background:'transparent',color:C.sub,border:'none',fontSize:24,cursor:'pointer'}}>{'×'}</button>
-        </div>
-        <S C={C} t="📖 הוראות אדמין"><div style={{color:C.sub,fontSize:13,lineHeight:1.7,display:'flex',flexDirection:'column',gap:6}}>
-          <div>{'\u2022 \u05e2\u05e8\u05d9\u05db\u05ea \u05d9\u05e2\u05d3: \u05dc\u05d7\u05e5 \u05e2\u05dc \u05e9\u05dd \u05d4\u05d9\u05e2\u05d3 \u05d1\u05e8\u05d0\u05e9 \u05d4\u05e2\u05de\u05d5\u05d3\u05d4 \u05d5\u05d4\u05e7\u05dc\u05d3 \u05e9\u05dd \u05d7\u05d3\u05e9.'}</div>
-          <div>{'\u2022 \u05d4\u05d5\u05e1\u05e4\u05d4/\u05d4\u05e1\u05e8\u05d4: \u05db\u05e4\u05ea\u05d5\u05e8\u05d9 \uff0b \u05de\u05ea\u05d7\u05ea \u05dc\u05dc\u05d5\u05d7 (\u05d9\u05e2\u05d3 / \u05d1\u05e0\u05e7\u05d0\u05d9); \u2212 \u05d1\u05e8\u05d0\u05e9 \u05e2\u05de\u05d5\u05d3\u05ea \u05d9\u05e2\u05d3 \u05d5\u05d1\u05ea\u05d5\u05da \u05ea\u05d0 \u05d4\u05e9\u05dd (\u05d4\u05e1\u05e8 \u05d1\u05e0\u05e7\u05d0\u05d9).'}</div>
-          <div>{'\u2022 \u05e9\u05dd \u05d1\u05e0\u05e7\u05d0\u05d9 \u05dc\u05e9\u05d5\u05e8\u05d4: \u05d1\u05d7\u05e8 \u05de\u05d4\u05ea\u05e4\u05e8\u05d9\u05d8 \u05d4\u05e0\u05e4\u05ea\u05d7 \u05e9\u05d1\u05ea\u05d0 \u05d4\u05e9\u05dd.'}</div>
-          <div>{'\u2022 \u05de\u05d0\u05d2\u05e8 \u05e9\u05de\u05d5\u05ea: \uff0b \u05d4\u05d5\u05e1\u05e3 / \u2212 \u05d4\u05e1\u05e8 \u05dc\u05de\u05d8\u05d4 \u05d1\u05e4\u05d0\u05e0\u05dc \u2014 \u05de\u05e9\u05e4\u05d9\u05e2 \u05e2\u05dc \u05ea\u05e4\u05e8\u05d9\u05d8\u05d9 \u05d4\u05d1\u05d7\u05d9\u05e8\u05d4.'}</div>
-          <div>{'\u2022 \u05d9\u05de\u05d9 \u05e2\u05d1\u05e8: \u05e0\u05e2\u05d5\u05dc\u05d9\u05dd \u05dc\u05db\u05d5\u05dc\u05dd; \u05e8\u05e7 \u05d1\u05de\u05e6\u05d1 \u05d0\u05d3\u05de\u05d9\u05df \u05d0\u05e4\u05e9\u05e8 \u05dc\u05ea\u05e7\u05df \u05d1\u05d4\u05dd \u05e1\u05d9\u05de\u05d5\u05e0\u05d9\u05dd.'}</div>
-          <div>{'\u2022 \u05e1\u05d9\u05d5\u05dd: \"\ud83d\udd12 \u05e0\u05e2\u05d9\u05dc\u05ea \u05e0\u05d9\u05d4\u05d5\u05dc\" \u05d9\u05d5\u05e6\u05d0 \u05de\u05de\u05e6\u05d1 \u05d0\u05d3\u05de\u05d9\u05df.'}</div>
-        </div></S>
-        <S C={C} t={`ניקוי סימונים · ${date}`}><button onClick={onClearDay} style={{width:'100%',background:C.panel2,color:'#F0C4BE',border:`1px solid ${C.line}`,borderRadius:12,padding:12,fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:f}}>{'🗑️ אפס כל התאים ל-❌'}</button></S>
-        <S C={C} t="שכפול מבנה מתאריך אחר">
-          <div style={{display:'flex',gap:8}}>
-            <input type="date" value={copyFrom} onChange={e=>setCopyFrom(e.target.value)} style={{flex:1,background:C.panel2,color:C.white,border:`1px solid ${C.line}`,borderRadius:10,padding:'10px 12px',fontFamily:f,fontSize:14,outline:'none'}}/>
-            <button onClick={()=>onCopyStructure(copyFrom)} style={{background:C.gold,color:C.panel2,border:'none',borderRadius:10,padding:'10px 16px',fontWeight:800,fontSize:14,cursor:'pointer',fontFamily:f}}>{'העתק'}</button>
-          </div>
-          <p style={{color:C.sub,fontSize:12,marginTop:8}}>{'מעתיק מבנה מתאריך קודם — תאים ריקים.'}</p>
-        </S>
-        <S C={C} t="מאגר שמות הבנקאים">
-          <div style={{display:'flex',flexDirection:'column',gap:8}}>
-            {pool.map((n,i)=>(
-              <div key={i} style={{display:'flex',gap:8,alignItems:'center'}}>
-                <input value={n} autoFocus={n===''} onChange={e=>onEditPoolName(i,e.target.value)} onBlur={onCommitPool} placeholder="שם בנקאי" style={{flex:1,background:C.panel2,color:C.white,border:`1px solid ${C.line}`,borderRadius:10,padding:'10px 13px',fontFamily:f,fontSize:14,outline:'none'}}/>
-                {pool.length>1&&<button onClick={()=>onRemovePool(i)} aria-label="הסר בנקאי" style={{flexShrink:0,width:42,height:42,background:'transparent',color:'#F0C4BE',border:`1px solid ${C.line}`,borderRadius:10,fontSize:22,fontWeight:800,lineHeight:1,cursor:'pointer'}}>{'−'}</button>}
-              </div>
-            ))}
-            <button onClick={onAddPool} style={{display:'flex',alignItems:'center',justifyContent:'center',gap:6,background:'transparent',color:C.gold,border:`1.5px dashed ${C.gold}`,borderRadius:10,padding:'11px',fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:f}}>{'＋ הוסף בנקאי'}</button>
-          </div>
-          <p style={{color:C.sub,fontSize:12,marginTop:8}}>{'שמות אלה מופיעים בתפריט הבחירה של כל שורה.'}</p>
-        </S>
-        <button onClick={onLock} style={{width:'100%',marginTop:8,background:'transparent',color:C.gold,border:`1.5px solid ${C.gold}`,borderRadius:12,padding:12,fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:f}}>{'🔒 נעילת ניהול'}</button>
-      </div>
-    </div>
-  )
-}
-const S=({C,t,children})=><div style={{marginBottom:20,paddingBottom:18,borderBottom:`1px solid ${C.line}`}}><div style={{color:C.goldSoft,fontSize:12,fontWeight:800,marginBottom:10}}>{t}</div>{children}</div>
-function Ov({children,onClose}){return<div style={{position:'fixed',inset:0,zIndex:50,background:'rgba(0,0,0,.65)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}} onClick={onClose}><div dir="rtl" onClick={e=>e.stopPropagation()} style={{width:'min(360px,94vw)',background:'#13253C',border:'1px solid #263B54',borderRadius:20,padding:24,color:'#FBF9F3',fontFamily:`'Heebo','Segoe UI',system-ui,Arial,sans-serif`}}>{children}</div></div>}
+function Ov({children,onClose}){return<div style={{position:'fixed',inset:0,zIndex:50,background:'rgba(0,0,0,.65)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}} onClick={onClose}><div dir="rtl" onClick={e=>e.stopPropagation()} style={{width:'min(360px,94vw)',background:'#13253C',border:'1px solid #263B54',borderRadius:20,padding:24,maxHeight:'88vh',overflowY:'auto',boxSizing:'border-box',color:'#FBF9F3',fontFamily:`'Heebo','Segoe UI',system-ui,Arial,sans-serif`}}>{children}</div></div>}
