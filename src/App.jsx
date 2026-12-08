@@ -52,88 +52,95 @@ function Landing({C,df,ff}){
   const[num,setNum]=useState('');const[name,setName]=useState('');const[code,setCode]=useState('')
   const[q,setQ]=useState('');const[a,setA]=useState('')
   const[err,setErr]=useState('');const[busy,setBusy]=useState(false);const[created,setCreated]=useState(null);const[help,setHelp]=useState(false);const[vid,setVid]=useState(false)
-  const wrap={minHeight:'100vh',background:C.bg,color:C.white,fontFamily:ff,display:'flex',alignItems:'center',justifyContent:'center',padding:20}
-  const card={width:'100%',maxWidth:440,background:C.panel,border:`1px solid ${C.line}`,borderRadius:20,padding:24,boxSizing:'border-box'}
-  const inp={width:'100%',boxSizing:'border-box',background:C.panel2,color:C.white,border:`1px solid ${C.line}`,borderRadius:12,padding:'13px 14px',fontFamily:ff,fontSize:15,outline:'none',marginTop:10,direction:'rtl'}
-  const btn=v=>({width:'100%',background:v?C.gold:'transparent',color:v?C.panel2:C.goldSoft,border:`1.5px solid ${C.gold}`,borderRadius:12,padding:13,fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff,marginTop:12})
+  const wrap={minHeight:'100vh',background:C.bg,color:C.white,fontFamily:ff,display:'flex',alignItems:'center',justifyContent:'center',padding:20,boxSizing:'border-box'}
+  const card={width:'100%',maxWidth:440,background:C.panel,border:`1px solid ${C.line}`,borderRadius:20,padding:22,boxSizing:'border-box'}
+  const btn=v=>({width:'100%',minHeight:50,background:v?C.gold:'transparent',color:v?C.panel2:C.goldSoft,border:`1.5px solid ${C.gold}`,borderRadius:14,fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff,marginTop:10,display:'flex',alignItems:'center',justifyContent:'center',gap:8})
   const go=n=>{location.href='/s/'+encodeURIComponent(n)}
-  async function create(){setErr('');const nn=num.replace(/\D/g,'');if(!nn){setErr('הזן מספר סניף (ספרות)');return}if(!name.trim()){setErr('הזן שם סניף');return}if(code.length<3){setErr('קוד אדמין — לפחות 3 תווים');return}setBusy(true);const ex=await sget(mk(nn));if(ex){setBusy(false);setErr('סניף '+nn+' כבר תפוס — בחר מספר אחר');return}const rec=String(Math.floor(10000000+Math.random()*90000000));const ok=await sset(mk(nn),{name:name.trim(),code,createdAt:new Date().toISOString(),setup:true,q:q.trim(),a:a.trim(),rec});setBusy(false);if(!ok){setErr('שגיאת שמירה, נסה שוב');return}setCreated({num:nn,rec})}
-  function enter(){const nn=num.replace(/\D/g,'');if(!nn){setErr('הזן מספר סניף');return}go(nn)}
-  const title=<><div style={{fontFamily:df,fontWeight:800,fontSize:26,textAlign:'center'}}>{'🎯 לוח היעדים'}</div><div style={{color:C.sub,fontSize:13,textAlign:'center',marginTop:6,marginBottom:16}}>{'לוח יעדים יומי לסניף · בינגו ביצועים'}</div></>
-  if(created)return(<div style={wrap}><div style={card}>{title}
-    <div style={{fontSize:40,textAlign:'center'}}>{'✅'}</div>
-    <div style={{textAlign:'center',fontWeight:800,fontSize:18,marginTop:6}}>{'סניף '+created.num+' נוצר!'}</div>
-    <div style={{background:C.panel2,border:`1px solid ${C.gold}`,borderRadius:12,padding:14,marginTop:14,textAlign:'center'}}>
-      <div style={{color:C.sub,fontSize:12}}>{'קוד שחזור (לאיפוס הקוד אם תשכח):'}</div>
-      <div style={{fontSize:26,fontWeight:800,letterSpacing:3,color:C.gold,marginTop:6,direction:'ltr'}}>{created.rec}</div>
-      <div style={{color:C.sub,fontSize:12,marginTop:6}}>{'שמור אותו במקום בטוח — הוא לא יוצג שוב.'}</div>
+  async function create(){setErr('');const nn=num.replace(/\D/g,'');if(!nn){setErr('הזינו מספר סניף (ספרות)');return}if(!name.trim()){setErr('הזינו שם סניף');return}if(code.length<3){setErr('קוד מנהל: לפחות 3 תווים');return}setBusy(true);const ex=await sget(mk(nn));if(ex){setBusy(false);setErr('סניף '+nn+' כבר תפוס. בחרו מספר אחר');return}const rec=String(Math.floor(10000000+Math.random()*90000000));const ok=await sset(mk(nn),{name:name.trim(),code,createdAt:new Date().toISOString(),setup:true,q:q.trim(),a:a.trim(),rec});setBusy(false);if(!ok){setErr('שגיאת שמירה, נסו שוב');return}setCreated({num:nn,rec})}
+  function enter(){const nn=num.replace(/\D/g,'');if(!nn){setErr('הזינו מספר סניף');return}go(nn)}
+  const brand=<div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:6,marginBottom:18}}>
+    <div style={{width:60,height:60,borderRadius:18,background:C.panel2,border:`1px solid ${C.line}`,color:C.gold,display:'flex',alignItems:'center',justifyContent:'center'}}><Ic n="target" s={32}/></div>
+    <h1 style={{fontFamily:df,fontWeight:900,fontSize:30,margin:'4px 0 0',lineHeight:1.1}}>לוח היעדים</h1>
+    <div style={{color:C.gold,fontSize:14,fontWeight:700}}>מעקב יעדים יומי לצוות, בזמן אמת</div>
+  </div>
+  if(created)return(<div style={wrap}><div style={card}>{brand}
+    <div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:8}}>
+      <span style={{width:48,height:48,borderRadius:99,background:DONE,color:'#fff',display:'flex',alignItems:'center',justifyContent:'center'}}><Ic n="check" s={26} w={3}/></span>
+      <div style={{fontWeight:800,fontSize:19}}>סניף {created.num} נוצר</div>
     </div>
-    <button style={btn(true)} onClick={()=>go(created.num)}>{'המשך להגדרת הבנקאים'}</button>
+    <div style={{background:C.panel2,border:`1px solid ${C.gold}`,borderRadius:14,padding:14,marginTop:16,textAlign:'center'}}>
+      <div style={{color:MUTED,fontSize:13}}>קוד שחזור, לאיפוס קוד המנהל אם תשכחו:</div>
+      <div style={{fontSize:28,fontWeight:800,letterSpacing:3,color:C.gold,marginTop:6,direction:'ltr'}}>{created.rec}</div>
+      <div style={{color:MUTED,fontSize:13,marginTop:6}}>שמרו אותו במקום בטוח. הוא לא יוצג שוב.</div>
+    </div>
+    <button style={btn(true)} onClick={()=>go(created.num)}>המשך להגדרת הצוות</button>
   </div></div>)
-  return(<div style={wrap}><div style={card}>{title}
-    {mode==='home'&&<><button style={btn(true)} onClick={()=>{setErr('');setMode('create')}}>{'➕ צור סניף חדש'}</button><button style={btn(false)} onClick={()=>{setErr('');setMode('enter')}}>{'🔑 כניסה לסניף קיים'}</button>
-      <button onClick={()=>setVid(true)} style={{width:'100%',boxSizing:'border-box',background:C.panel2,color:C.goldSoft,border:`1px solid ${C.gold}`,borderRadius:12,padding:12,fontWeight:800,fontSize:14,cursor:'pointer',fontFamily:ff,marginTop:12,display:'flex',alignItems:'center',justifyContent:'center',gap:6}}>{'🎬 צפו בסרטון הדרכה'}</button>
-      <div onClick={()=>setHelp(true)} style={{color:C.goldSoft,fontSize:13,textAlign:'center',marginTop:16,cursor:'pointer',textDecoration:'underline'}}>{'ℹ️ איך זה עובד?'}</div>
-      {help&&<div onClick={()=>setHelp(false)} style={{position:'fixed',inset:0,background:'rgba(0,0,0,.65)',display:'flex',alignItems:'flex-start',justifyContent:'center',padding:20,overflowY:'auto',zIndex:50}}>
-        <div onClick={e=>e.stopPropagation()} style={{width:'100%',maxWidth:440,background:C.panel,border:`1px solid ${C.line}`,borderRadius:20,padding:22,margin:'24px 0',boxSizing:'border-box',direction:'rtl',textAlign:'right'}}>
-          <div style={{fontFamily:df,fontWeight:800,fontSize:20,marginBottom:2}}>{'ℹ️ איך זה עובד?'}</div>
-          <div style={{color:C.gold,fontWeight:800,fontSize:15,marginTop:14}}>{'🆕 כניסה ראשונה — יצירת סניף'}</div>
-          <div style={{color:C.white,fontSize:14,lineHeight:1.7,marginTop:6,display:'flex',flexDirection:'column',gap:3}}>
-            <div>{'1. לחצו "צור סניף חדש".'}</div>
-            <div>{'2. הזינו מספר סניף (יופיע בקישור), שם הסניף, וקוד אדמין אישי.'}</div>
-            <div>{'3. אפשר להוסיף שאלת שחזור — לא חובה.'}</div>
-            <div>{'4. תקבלו קוד שחזור חד-פעמי — שמרו אותו! (לאיפוס הקוד אם תשכחו).'}</div>
-            <div>{'5. הגדירו את שמות הבנקאים בסניף.'}</div>
-            <div>{'6. תקבלו קישור ייעודי — הפיצו אותו לצוות.'}</div>
-          </div>
-          <div style={{color:C.gold,fontWeight:800,fontSize:15,marginTop:16}}>{'🔁 כניסה חוזרת — כבר יש לי סניף'}</div>
-          <div style={{color:C.white,fontSize:14,lineHeight:1.7,marginTop:6,display:'flex',flexDirection:'column',gap:3}}>
-            <div>{'• הכי פשוט: פִּתחו את הקישור של הסניף שקיבלתם.'}</div>
-            <div>{'• אין קישור? "כניסה לסניף קיים" → הזינו את מספר הסניף.'}</div>
-            <div>{'• לעריכת יעדים/שמות: כפתור "אדמין" בתוך הלוח + קוד האדמין.'}</div>
-            <div>{'• שכחתם קוד? "שכחתי את הקוד" במסך הכניסה — שחזור דרך שאלה או קוד שחזור.'}</div>
-          </div>
-          <button onClick={()=>setHelp(false)} style={{width:'100%',marginTop:18,background:C.gold,color:C.panel2,border:'none',borderRadius:12,padding:12,fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff}}>{'הבנתי'}</button>
-        </div>
-      </div>}
-      {vid&&<div onClick={()=>setVid(false)} style={{position:'fixed',inset:0,background:'rgba(0,0,0,.88)',display:'flex',alignItems:'center',justifyContent:'center',padding:16,zIndex:60}}>
-        <div onClick={e=>e.stopPropagation()} style={{width:'100%',maxWidth:440,display:'flex',flexDirection:'column',alignItems:'center'}}>
-          <div style={{width:'100%',display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:10}}>
-            <div style={{fontFamily:df,fontWeight:800,fontSize:17}}>{'🎬 סרטון הדרכה'}</div>
-            <div onClick={()=>setVid(false)} style={{cursor:'pointer',color:C.goldSoft,fontSize:24,lineHeight:1,padding:'0 8px'}}>{'✕'}</div>
-          </div>
-          <video src="/tutorial.mp4" controls playsInline autoPlay style={{width:'100%',maxHeight:'76vh',borderRadius:14,background:'#000',border:`1px solid ${C.line}`}}/>
-          <button onClick={()=>setVid(false)} style={{...btn(false),marginTop:14}}>{'סגור'}</button>
-        </div>
-      </div>}
+  return(<div style={wrap}><div style={card}>{brand}
+    {mode==='home'&&<>
+      <button style={btn(true)} onClick={()=>{setErr('');setMode('create')}}><Ic n="plus" s={20}/>יצירת סניף חדש</button>
+      <button style={btn(false)} onClick={()=>{setErr('');setMode('enter')}}><Ic n="lock" s={20}/>כניסה לסניף קיים</button>
+      <button onClick={()=>setVid(true)} style={{...btn(false),border:`1px solid ${C.line}`,background:C.panel2}}><Ic n="play" s={20}/>צפייה בסרטון הדרכה</button>
+      <button onClick={()=>setHelp(true)} style={{display:'flex',alignItems:'center',justifyContent:'center',gap:6,margin:'14px auto 0',minHeight:40,background:'transparent',border:'none',color:C.goldSoft,fontSize:14,cursor:'pointer',fontFamily:ff,textDecoration:'underline'}}><Ic n="help" s={18}/>איך זה עובד?</button>
     </>}
     {mode==='create'&&<>
-      <input style={inp} value={num} onChange={e=>setNum(e.target.value)} inputMode="numeric" placeholder="מספר סניף (למשל 4021)"/>
-      <input style={inp} value={name} onChange={e=>setName(e.target.value)} placeholder="שם הסניף (יופיע בכותרת)"/>
-      <input style={inp} value={code} onChange={e=>setCode(e.target.value)} placeholder="קוד אדמין (לעריכה)"/>
-      <div style={{color:C.sub,fontSize:12,marginTop:16,marginBottom:-2,textAlign:'right'}}>{'שאלת שחזור (לא חובה — לאיפוס הקוד אם תשכח):'}</div>
-      <input style={inp} value={q} onChange={e=>setQ(e.target.value)} placeholder="שאלה (למשל: שם החיה הראשונה)"/>
-      <input style={inp} value={a} onChange={e=>setA(e.target.value)} placeholder="תשובה"/>
-      {err&&<div style={{color:'#F0A9A0',fontSize:13,marginTop:10,textAlign:'center'}}>{err}</div>}
-      <button style={btn(true)} disabled={busy} onClick={create}>{busy?'יוצר…':'צור והמשך'}</button>
-      <button style={{...btn(false),marginTop:8}} onClick={()=>{setErr('');setMode('home')}}>{'חזרה'}</button>
+      <h2 style={{margin:'0 0 4px',fontSize:17,fontWeight:800}}>יצירת סניף חדש</h2>
+      <Field label="מספר סניף (יופיע בקישור)" value={num} onChange={setNum} numeric placeholder="למשל 4021"/>
+      <Field label="שם הסניף" value={name} onChange={setName} placeholder="למשל סניף המפרץ"/>
+      <Field label="קוד מנהל (לפתיחת מסך הניהול)" value={code} onChange={setCode} placeholder="לפחות 3 תווים"/>
+      <div style={{color:MUTED,fontSize:13,marginTop:16}}>שאלת שחזור (לא חובה):</div>
+      <Field label="שאלה" value={q} onChange={setQ} placeholder="למשל: שם החיה הראשונה"/>
+      <Field label="תשובה" value={a} onChange={setA}/>
+      {err&&<div role="alert" style={{color:'#F0C4BE',fontSize:13,marginTop:12,textAlign:'center'}}>{err}</div>}
+      <button style={btn(true)} disabled={busy} onClick={create}>{busy?'יוצר…':'יצירה והמשך'}</button>
+      <button style={btn(false)} onClick={()=>{setErr('');setMode('home')}}>חזרה</button>
     </>}
     {mode==='enter'&&<>
-      <input style={inp} value={num} onChange={e=>setNum(e.target.value)} inputMode="numeric" placeholder="מספר סניף"/>
-      {err&&<div style={{color:'#F0A9A0',fontSize:13,marginTop:10,textAlign:'center'}}>{err}</div>}
-      <button style={btn(true)} onClick={enter}>{'כניסה'}</button>
-      <button style={{...btn(false),marginTop:8}} onClick={()=>{setErr('');setMode('home')}}>{'חזרה'}</button>
+      <Field label="מספר סניף" value={num} onChange={setNum} numeric placeholder="למשל 4021"/>
+      {err&&<div role="alert" style={{color:'#F0C4BE',fontSize:13,marginTop:12,textAlign:'center'}}>{err}</div>}
+      <button style={btn(true)} onClick={enter}>כניסה</button>
+      <button style={btn(false)} onClick={()=>{setErr('');setMode('home')}}>חזרה</button>
     </>}
-  </div></div>)
+  </div>
+  {help&&<Ov onClose={()=>setHelp(false)}>
+    <div style={{fontFamily:df,fontWeight:800,fontSize:20}}>איך זה עובד?</div>
+    <div style={{color:C.gold,fontWeight:800,fontSize:15,marginTop:14}}>כניסה ראשונה: יצירת סניף</div>
+    <div style={{fontSize:14,lineHeight:1.7,marginTop:6,display:'flex',flexDirection:'column',gap:3}}>
+      <div>1. לוחצים "יצירת סניף חדש".</div>
+      <div>2. מזינים מספר סניף, שם, וקוד מנהל אישי.</div>
+      <div>3. שאלת שחזור: לא חובה.</div>
+      <div>4. מקבלים קוד שחזור חד-פעמי. שומרים אותו!</div>
+      <div>5. מגדירים את שמות הבנקאים.</div>
+      <div>6. שולחים לצוות את הקישור של הסניף.</div>
+    </div>
+    <div style={{color:C.gold,fontWeight:800,fontSize:15,marginTop:16}}>כבר יש לי סניף</div>
+    <div style={{fontSize:14,lineHeight:1.7,marginTop:6,display:'flex',flexDirection:'column',gap:3}}>
+      <div>• הכי פשוט: פותחים את הקישור של הסניף.</div>
+      <div>• אין קישור? "כניסה לסניף קיים" ומספר הסניף.</div>
+      <div>• עריכה וניהול: גלגל השיניים בלוח ואז "כניסת מנהל".</div>
+      <div>• שכחתם קוד? "שכחתי את הקוד" במסך כניסת המנהל.</div>
+    </div>
+    <button onClick={()=>setHelp(false)} style={{...btn(true),marginTop:18}}>הבנתי</button>
+  </Ov>}
+  {vid&&<div onClick={()=>setVid(false)} style={{position:'fixed',inset:0,background:'rgba(0,0,0,.88)',display:'flex',alignItems:'center',justifyContent:'center',padding:16,zIndex:60}}>
+    <div dir="rtl" onClick={e=>e.stopPropagation()} style={{width:'100%',maxWidth:440,display:'flex',flexDirection:'column',gap:12}}>
+      <video src="/tutorial.mp4" controls playsInline autoPlay style={{width:'100%',maxHeight:'76vh',borderRadius:14,background:'#000',border:`1px solid ${C.line}`}}/>
+      <button onClick={()=>setVid(false)} style={{...btn(true),marginTop:0}}>סגירה</button>
+    </div>
+  </div>}
+  </div>)
 }
+function Field({label,value,onChange,placeholder,numeric}){return<label style={{display:'flex',flexDirection:'column',gap:6,marginTop:12}}>
+  <span style={{fontSize:13,fontWeight:700,color:C.goldSoft}}>{label}</span>
+  <input value={value} onChange={e=>onChange(e.target.value)} inputMode={numeric?'numeric':undefined} placeholder={placeholder} style={{width:'100%',boxSizing:'border-box',minHeight:48,background:C.panel2,color:C.white,border:`1px solid ${C.line}`,borderRadius:12,padding:'0 14px',fontFamily:FF,fontSize:16,outline:'none',direction:'rtl'}}/>
+</label>}
 
 function NotFound({C,df,ff,branch}){
-  return(<div style={{minHeight:'100vh',background:C.bg,color:C.white,fontFamily:ff,display:'flex',alignItems:'center',justifyContent:'center',padding:20}}>
-    <div style={{maxWidth:420,textAlign:'center'}}>
-      <div style={{fontSize:44}}>{'\ud83d\uddfa\ufe0f'}</div>
-      <div style={{fontFamily:df,fontWeight:800,fontSize:22,marginTop:8}}>{`\u05e1\u05e0\u05d9\u05e3 ${branch} \u05dc\u05d0 \u05e7\u05d9\u05d9\u05dd`}</div>
-      <div style={{color:C.sub,fontSize:14,marginTop:8}}>{'\u05d4\u05e7\u05d9\u05e9\u05d5\u05e8 \u05d0\u05d9\u05e0\u05d5 \u05de\u05d7\u05d5\u05d1\u05e8 \u05dc\u05e1\u05e0\u05d9\u05e3 \u05e4\u05e2\u05d9\u05dc.'}</div>
-      <button onClick={()=>location.href='/'} style={{marginTop:18,background:C.gold,color:C.panel2,border:'none',borderRadius:12,padding:'12px 20px',fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff}}>{'\u05dc\u05d3\u05e3 \u05d4\u05e8\u05d0\u05e9\u05d9'}</button>
+  return(<div dir="rtl" style={{minHeight:'100vh',background:C.bg,color:C.white,fontFamily:ff,display:'flex',alignItems:'center',justifyContent:'center',padding:20}}>
+    <div style={{maxWidth:420,textAlign:'center',display:'flex',flexDirection:'column',alignItems:'center',gap:8}}>
+      <div style={{width:60,height:60,borderRadius:18,background:C.panel,border:`1px solid ${C.line}`,color:C.gold,display:'flex',alignItems:'center',justifyContent:'center'}}><Ic n="help" s={30}/></div>
+      <h1 style={{fontFamily:df,fontWeight:900,fontSize:24,margin:'6px 0 0'}}>סניף {branch} לא קיים</h1>
+      <div style={{color:MUTED,fontSize:15}}>הקישור לא מחובר לסניף פעיל.</div>
+      <button onClick={()=>location.href='/'} style={{marginTop:12,minHeight:48,background:C.gold,color:C.panel2,border:'none',borderRadius:12,padding:'0 22px',fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff}}>לדף הראשי</button>
     </div>
   </div>)
 }
@@ -141,32 +148,33 @@ function NotFound({C,df,ff,branch}){
 function Setup({C,df,ff,branch,meta,onDone}){
   const[names,setNames]=useState(['','','',''])
   const[busy,setBusy]=useState(false);const[err,setErr]=useState('')
-  const inp={flex:1,boxSizing:'border-box',background:C.panel2,color:C.white,border:`1px solid ${C.line}`,borderRadius:12,padding:'12px 14px',fontFamily:ff,fontSize:15,outline:'none',direction:'rtl'}
   async function finish(){
     const clean=names.map(n=>n.trim()).filter(Boolean)
-    if(clean.length<1){setErr('הזן לפחות שם בנקאי אחד');return}
+    if(clean.length<1){setErr('הזינו לפחות שם בנקאי אחד');return}
     setBusy(true)
     const okP=await sset(pk(branch),clean)
     const board={targets:[{id:uid(),label:'יעד 1'},{id:uid(),label:'יעד 2'},{id:uid(),label:'יעד 3'}],rows:clean.map(n=>({id:uid(),name:n})),cells:{}}
     const okB=await sset(kf(branch,ts()),board)
     const okM=await sset(mk(branch),{...meta,setup:false})
     setBusy(false)
-    if(!(okP&&okB&&okM)){setErr('שגיאת שמירה, נסה שוב');return}
+    if(!(okP&&okB&&okM)){setErr('שגיאת שמירה, נסו שוב');return}
     onDone()
   }
-  return(<div style={{minHeight:'100vh',background:C.bg,color:C.white,fontFamily:ff,display:'flex',alignItems:'flex-start',justifyContent:'center',padding:'40px 20px'}}>
-    <div style={{width:'100%',maxWidth:460,background:C.panel,border:`1px solid ${C.line}`,borderRadius:20,padding:24,boxSizing:'border-box'}}>
-      <div style={{fontFamily:df,fontWeight:800,fontSize:24,textAlign:'center'}}>{`👥 בנקאי ${meta.name}`}</div>
-      <div style={{color:C.sub,fontSize:13,textAlign:'center',marginTop:6,marginBottom:18}}>{'הגדירו את שמות הבנקאים בסניף. תמיד אפשר לשנות בהמשך במצב אדמין.'}</div>
+  return(<div dir="rtl" style={{minHeight:'100vh',background:C.bg,color:C.white,fontFamily:ff,display:'flex',alignItems:'flex-start',justifyContent:'center',padding:'32px 16px',boxSizing:'border-box'}}>
+    <div style={{width:'100%',maxWidth:460,background:C.panel,border:`1px solid ${C.line}`,borderRadius:20,padding:22,boxSizing:'border-box'}}>
+      <div style={{color:C.gold,fontSize:13,fontWeight:800}}>שלב אחרון</div>
+      <h1 style={{fontFamily:df,fontWeight:900,fontSize:26,margin:'4px 0 0',lineHeight:1.15}}>הצוות של {meta.name}</h1>
+      <div style={{color:MUTED,fontSize:14,marginTop:6,marginBottom:16}}>כתבו את שמות הבנקאים. אפשר לשנות בכל זמן ממסך הניהול.</div>
       <div style={{display:'flex',flexDirection:'column',gap:9}}>
         {names.map((n,i)=>(<div key={i} style={{display:'flex',gap:8,alignItems:'center'}}>
-          <input style={inp} value={n} autoFocus={i===0} placeholder={'בנקאי '+(i+1)} onChange={e=>setNames(a=>a.map((x,j)=>j===i?e.target.value:x))}/>
-          {names.length>1&&<button onClick={()=>setNames(a=>a.filter((_,j)=>j!==i))} style={{flexShrink:0,width:42,height:42,background:'transparent',color:'#F0C4BE',border:`1px solid ${C.line}`,borderRadius:10,fontSize:22,fontWeight:800,cursor:'pointer',lineHeight:1}}>{'−'}</button>}
+          <span style={{width:28,flexShrink:0,textAlign:'center',color:MUTED,fontWeight:800,fontSize:14}}>{i+1}</span>
+          <input value={n} autoFocus={i===0} placeholder={'שם בנקאי'} aria-label={`בנקאי ${i+1}`} onChange={e=>setNames(a=>a.map((x,j)=>j===i?e.target.value:x))} style={{flex:1,minWidth:0,minHeight:48,boxSizing:'border-box',background:C.panel2,color:C.white,border:`1px solid ${C.line}`,borderRadius:12,padding:'0 14px',fontFamily:ff,fontSize:16,outline:'none',direction:'rtl'}}/>
+          {names.length>1&&<button onClick={()=>setNames(a=>a.filter((_,j)=>j!==i))} aria-label={`הסרת שורה ${i+1}`} style={{flexShrink:0,width:44,height:44,background:'transparent',color:'#F0C4BE',border:`1px solid ${C.line}`,borderRadius:10,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}><Ic n="x" s={18}/></button>}
         </div>))}
-        <button onClick={()=>setNames(a=>[...a,''])} style={{background:'transparent',color:C.gold,border:`1.5px dashed ${C.gold}`,borderRadius:10,padding:11,fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:ff}}>{'＋ הוסף בנקאי'}</button>
+        <button onClick={()=>setNames(a=>[...a,''])} style={{minHeight:46,background:'transparent',color:C.gold,border:`1.5px dashed ${C.gold}`,borderRadius:12,fontWeight:800,fontSize:14,cursor:'pointer',fontFamily:ff}}>+ הוספת בנקאי</button>
       </div>
-      {err&&<div style={{color:'#F0A9A0',fontSize:13,marginTop:12,textAlign:'center'}}>{err}</div>}
-      <button onClick={finish} disabled={busy} style={{width:'100%',marginTop:16,background:C.gold,color:C.panel2,border:'none',borderRadius:12,padding:14,fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff}}>{busy?'שומר…':'שמור והתחל'}</button>
+      {err&&<div role="alert" style={{color:'#F0C4BE',fontSize:13,marginTop:12,textAlign:'center'}}>{err}</div>}
+      <button onClick={finish} disabled={busy} style={{width:'100%',marginTop:16,minHeight:50,background:C.gold,color:C.panel2,border:'none',borderRadius:14,fontWeight:800,fontSize:15,cursor:'pointer',fontFamily:ff}}>{busy?'שומר…':'שמירה ומעבר ללוח'}</button>
     </div>
   </div>)
 }
@@ -655,6 +663,7 @@ const IP={
   cal:<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></>,
   link:<><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></>,
   reset:<><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></>,
+  plus:<path d="M12 5v14M5 12h14"/>,
 }
 function Ic({n,s=22,w=2}){return<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{IP[n]}</svg>}
 function Kpi({label,value,unit,last}){return<div style={{display:'flex',alignItems:'baseline',justifyContent:'space-between',gap:8,borderBottom:last?'none':`1px solid ${C.line}`,paddingBottom:last?0:6}}><span style={{fontSize:13,color:MUTED}}>{label}</span><span style={{fontSize:18,fontWeight:800,whiteSpace:'nowrap'}}>{value}{unit&&<span style={{fontSize:13,color:MUTED,fontWeight:500}}> {unit}</span>}</span></div>}
